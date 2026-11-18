@@ -4,11 +4,11 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\DeviceController;
 
 Route::get('/', function () {
-    return view('welcome');
+    return redirect('/devices');
 });
 
+Route::get('/devices', [DeviceController::class, 'index']);
 Route::post('/device/add', [DeviceController::class, 'addDevice']);
 Route::get('/device/qr/{sessionName}', [DeviceController::class, 'getQrCode']);
-Route::get('/devices', function () {
-    return view('devices'); // Kita akan membuat file devices.blade.php
-});
+Route::get('/device/status/{sessionName}', [DeviceController::class, 'checkStatus']);
+Route::post('/message/send', [DeviceController::class, 'sendMessage']);
