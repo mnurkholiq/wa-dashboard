@@ -3,31 +3,37 @@
 namespace App\Http\Controllers;
 
 use App\Models\Device;
+use App\Models\OutboxMessage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
 class DeviceController extends Controller
 {
-    // Node.js URL (Sebaiknya letakkan di .env nantinya, misal: NODE_WA_URL=http://localhost:3000)
     private $nodeUrl = 'http://localhost:3000';
 
-    /**
-     * Memulai pembuatan sesi baru di Node.js
-     */
+    public function index()
+    {
+        $devices = Device::where('user_id', 1)->orderBy('id', 'desc')->get();
+        $messages = OutboxMessage::with('device')
+            ->where('user_id', 1)
+            ->orderBy('id', 'desc')
+            ->limit(10)
+            ->get();
+
+        return view('devices', compact('devices', 'messages'));
+    }
+
     public function addDevice(Request $request)
     {
-        // 1. Buat record device baru di MySQL (Asumsi user_id 1 untuk testing)
-        // Gunakan nama sesi yang unik, misal gabungan user_id dan random string
-        $sessionName = 'session_usr1_' . Str::random(5); 
-        
+        $sessionName = 'session_usr1_' . Str::random(5);
+
         $device = Device::create([
-            'user_id' => 1, 
+            'user_id' => 1,
             'session_name' => $sessionName,
             'status' => 'disconnected'
         ]);
 
-        // 2. Tembak API Node.js untuk memulai sesi Baileys
         $response = Http::post("{$this->nodeUrl}/api/session/start", [
             'deviceId' => $device->id,
             'sessionName' => $sessionName
@@ -44,9 +50,6 @@ class DeviceController extends Controller
         return response()->json(['status' => false, 'message' => 'Gagal menghubungi server Node.js'], 500);
     }
 
-    /**
-     * Mengambil QR Code (Base64) dari Node.js untuk dirender di Web
-     */
     public function getQrCode($sessionName)
     {
         $response = Http::get("{$this->nodeUrl}/api/session/qr/{$sessionName}");
@@ -54,12 +57,72 @@ class DeviceController extends Controller
         if ($response->status() === 200) {
             return response()->json([
                 'status' => true,
-                'qr_code' => $response->json('qr_code') // Ini adalah string base64 gambar QR
+                'qr_code' => $response->json('qr_code')
             ]);
         } elseif ($response->status() === 202) {
             return response()->json(['status' => 'waiting', 'message' => 'QR belum siap...']);
         }
 
         return response()->json(['status' => false, 'message' => 'Sesi tidak ditemukan atau sudah login'], 404);
+    }
+
+    public function checkStatus($sessionName)
+    {
+        $device = Device::where('session_name', $sessionName)->first();
+        return response()->json([
+            'status' => $device ? $device->status : 'unknown',
+            'whatsapp_number' => $device ? $device->whatsapp_number : null
+        ]);
+    }
+
+    public function sendMessage(Request $request)
+    {
+        $request->validate([
+            'device_id' => 'required|exists:devices,id',
+            'target_number' => 'required|string|max:20',
+            'message' => 'required|string'
+        ]);
+
+        $device = Device::findOrFail($request->device_id);
+
+        // 1. Simpan ke antrean outbox_messages
+        $outbox = OutboxMessage::create([
+            'user_id' => 1,
+            'device_id' => $device->id,
+            'target_number' => $request->target_number,
+            'message' => $request->message,
+            'status' => 'pending'
+        ]);
+
+        // 2. Eksekusi pengiriman via Node.js
+        try {
+            $response = Http::post("{$this->nodeUrl}/api/message/send", [
+                'sessionName' => $device->session_name,
+                'targetNumber' => $request->target_number,
+                'message' => $request->message
+            ]);
+
+            if ($response->successful() && $response->json('status') === true) {
+                $outbox->update([
+                    'status' => 'sent',
+                    'sent_at' => now()
+                ]);
+                return back()->with('success', 'Pesan berhasil dikirim ke ' . $request->target_number);
+            }
+
+            $errorMsg = $response->json('message') ?? 'Gagal mengirim dari Node.js';
+            $outbox->update([
+                'status' => 'failed',
+                'error_log' => $errorMsg
+            ]);
+            return back()->with('error', 'Gagal: ' . $errorMsg);
+
+        } catch (\Exception $e) {
+            $outbox->update([
+                'status' => 'failed',
+                'error_log' => $e->getMessage()
+            ]);
+            return back()->with('error', 'Server Node.js tidak merespons.');
+        }
     }
 }
