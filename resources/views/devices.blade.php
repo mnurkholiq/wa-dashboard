@@ -46,7 +46,7 @@
             <!-- Daftar Perangkat (Responsif Grid Card) -->
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 @forelse($devices as $device)
-                    <div class="p-4 rounded-lg border border-gray-200 bg-gray-50/50 flex flex-col justify-between">
+                    <div class="p-4 rounded-lg border border-gray-200 bg-gray-50/50 flex flex-col justify-between gap-4">
                         <div>
                             <div class="flex items-center justify-between mb-2">
                                 <span class="text-xs font-mono text-gray-500">{{ $device->session_name }}</span>
@@ -61,6 +61,30 @@
                             <p class="text-base font-bold text-gray-800">
                                 {{ $device->whatsapp_number ? '+' . $device->whatsapp_number : 'Belum tertaut' }}
                             </p>
+                        </div>
+
+                        <!-- Tombol Aksi Perangkat -->
+                        <div class="pt-3 border-t border-gray-200/80 flex flex-wrap items-center gap-2">
+                            @if($device->status === 'connected')
+                                <form action="/device/{{ $device->id }}/disconnect" method="POST" onsubmit="return confirm('Putuskan koneksi WhatsApp pada sesi ini?');" class="flex-1">
+                                    @csrf
+                                    <button type="submit" class="w-full px-3 py-1.5 text-xs font-semibold rounded-md bg-amber-100 hover:bg-amber-200 text-amber-800 transition">
+                                        Putuskan
+                                    </button>
+                                </form>
+                            @else
+                                <button type="button" onclick="reconnectDevice({{ $device->id }}, '{{ $device->session_name }}')" class="flex-1 px-3 py-1.5 text-xs font-semibold rounded-md bg-blue-100 hover:bg-blue-200 text-blue-800 transition">
+                                    Hubungkan Kembali
+                                </button>
+                            @endif
+
+                            <form action="/device/{{ $device->id }}" method="POST" onsubmit="return confirm('Hapus perangkat ini beserta riwayat pesannya?');">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="px-3 py-1.5 text-xs font-semibold rounded-md bg-red-100 hover:bg-red-200 text-red-700 transition">
+                                    Hapus
+                                </button>
+                            </form>
                         </div>
                     </div>
                 @empty
@@ -149,6 +173,7 @@
             btnAddDevice.classList.add('opacity-50', 'cursor-not-allowed');
             qrContainer.classList.remove('hidden');
             statusText.textContent = "Meminta sesi baru ke server...";
+            statusText.className = "text-blue-600 font-medium mb-4 animate-pulse text-sm md:text-base";
             qrImage.classList.add('hidden');
 
             try {
@@ -175,12 +200,40 @@
             }
         });
 
+        async function reconnectDevice(deviceId, sessionName) {
+            qrContainer.classList.remove('hidden');
+            qrContainer.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            statusText.textContent = `Menghubungkan kembali ${sessionName}...`;
+            statusText.className = "text-blue-600 font-medium mb-4 animate-pulse text-sm md:text-base";
+            qrImage.classList.add('hidden');
+
+            try {
+                const response = await fetch(`/device/${deviceId}/reconnect`, {
+                    method: 'POST',
+                    headers: {
+                        'Accept': 'application/json',
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                    }
+                });
+                const data = await response.json();
+
+                if (data.status) {
+                    statusText.textContent = "Menyiapkan QR Code, mohon tunggu...";
+                    startPollingQR(data.session_name);
+                } else {
+                    statusText.textContent = "Gagal: " + data.message;
+                }
+            } catch (error) {
+                statusText.textContent = "Terjadi kesalahan koneksi ke server.";
+            }
+        }
+
         function startPollingQR(sessionName) {
             if (pollingInterval) clearInterval(pollingInterval);
 
             pollingInterval = setInterval(async () => {
                 try {
-                    // Cek status koneksi terlebih dahulu
                     const statusRes = await fetch(`/device/status/${sessionName}`);
                     const statusData = await statusRes.json();
 
@@ -191,7 +244,6 @@
                         return;
                     }
 
-                    // Jika belum connected, ambil gambar QR Code
                     const res = await fetch(`/device/qr/${sessionName}`);
                     const result = await res.json();
 
