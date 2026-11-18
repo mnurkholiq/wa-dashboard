@@ -50,6 +50,76 @@ class DeviceController extends Controller
         return response()->json(['status' => false, 'message' => 'Gagal menghubungi server Node.js'], 500);
     }
 
+    public function disconnectDevice($id)
+    {
+        $device = Device::findOrFail($id);
+
+        try {
+            Http::timeout(10)->post("{$this->nodeUrl}/api/session/logout", [
+                'sessionName' => $device->session_name
+            ]);
+        } catch (\Exception $e) {
+            // Tetap perbarui status lokal meski Node.js sedang tidak merespons
+        }
+
+        $device->update([
+            'status' => 'disconnected',
+            'whatsapp_number' => null
+        ]);
+
+        return back()->with('success', "Perangkat {$device->session_name} berhasil diputuskan.");
+    }
+
+    public function reconnectDevice($id)
+    {
+        $device = Device::findOrFail($id);
+
+        $device->update([
+            'status' => 'connecting'
+        ]);
+
+        try {
+            $response = Http::timeout(10)->post("{$this->nodeUrl}/api/session/start", [
+                'deviceId' => $device->id,
+                'sessionName' => $device->session_name
+            ]);
+
+            if ($response->successful()) {
+                return response()->json([
+                    'status' => true,
+                    'message' => 'Menyiapkan QR Code...',
+                    'session_name' => $device->session_name
+                ]);
+            }
+        } catch (\Exception $e) {
+            // Ditangani oleh respons error di bawah
+        }
+
+        return response()->json([
+            'status' => false,
+            'message' => 'Gagal menghubungi server Node.js.'
+        ], 500);
+    }
+
+    public function deleteDevice($id)
+    {
+        $device = Device::findOrFail($id);
+        $sessionName = $device->session_name;
+
+        try {
+            Http::timeout(10)->post("{$this->nodeUrl}/api/session/logout", [
+                'sessionName' => $sessionName
+            ]);
+        } catch (\Exception $e) {
+            // Abaikan jika server Node.js mati
+        }
+
+        OutboxMessage::where('device_id', $device->id)->delete();
+        $device->delete();
+
+        return back()->with('success', "Perangkat {$sessionName} berhasil dihapus.");
+    }
+
     public function getQrCode($sessionName)
     {
         $response = Http::get("{$this->nodeUrl}/api/session/qr/{$sessionName}");
