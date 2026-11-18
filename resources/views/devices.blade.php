@@ -3,53 +3,148 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Manajemen Perangkat WhatsApp</title>
-    <!-- Memanggil Tailwind CSS via CDN untuk proses development cepat -->
+    <title>WhatsApp Gateway Dashboard</title>
     <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body class="bg-gray-50 text-gray-800 font-sans">
+<body class="bg-gray-50 text-gray-800 font-sans pb-12">
 
-    <!-- Container Utama: Responsif disesuaikan untuk HP (p-4) dan Tablet/PC (max-w-3xl) -->
-    <div class="max-w-3xl mx-auto p-4 md:p-8 mt-10">
+    <div class="max-w-5xl mx-auto p-4 md:p-8 mt-4 md:mt-8 space-y-6">
         
-        <div class="bg-white rounded-xl shadow-lg p-6 md:p-10 border border-gray-100">
-            <h1 class="text-2xl md:text-3xl font-bold text-gray-800 mb-2">Perangkat WhatsApp</h1>
-            <p class="text-gray-500 mb-8 text-sm md:text-base">Tautkan nomor WhatsApp Anda untuk mulai mengirim pesan otomatis.</p>
+        <!-- Notifikasi Flash Message -->
+        @if(session('success'))
+            <div class="bg-green-100 border border-green-400 text-green-800 px-4 py-3 rounded-lg text-sm">
+                {{ session('success') }}
+            </div>
+        @endif
+        @if(session('error'))
+            <div class="bg-red-100 border border-red-400 text-red-800 px-4 py-3 rounded-lg text-sm">
+                {{ session('error') }}
+            </div>
+        @endif
 
-            <!-- Tombol Tambah Perangkat -->
-            <button id="btnAddDevice" class="w-full md:w-auto bg-green-600 hover:bg-green-700 text-white font-semibold py-3 px-6 rounded-lg transition duration-200 flex items-center justify-center gap-2 shadow-md">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-                    <path fill-rule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clip-rule="evenodd" />
-                </svg>
-                Tambah WhatsApp Baru
-            </button>
-
-            <!-- Area Tampilan Status & QR Code (Awalnya Disembunyikan) -->
-            <div id="qrContainer" class="hidden mt-10 flex flex-col items-center justify-center p-6 bg-gray-50 rounded-lg border border-dashed border-gray-300">
-                <p id="statusText" class="text-blue-600 font-medium mb-4 animate-pulse">Menghubungkan ke server...</p>
-                
-                <!-- Gambar QR Code -->
-                <div class="bg-white p-2 rounded-lg shadow-sm border border-gray-200">
-                    <img id="qrImage" src="" alt="QR Code WhatsApp" class="hidden w-64 h-64 object-contain">
+        <!-- Bagian 1: Manajemen Perangkat -->
+        <div class="bg-white rounded-xl shadow-sm p-6 border border-gray-100">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
+                <div>
+                    <h1 class="text-xl md:text-2xl font-bold text-gray-800">Perangkat WhatsApp</h1>
+                    <p class="text-gray-500 text-sm">Kelola nomor pengirim dan tautkan perangkat baru.</p>
                 </div>
-                
-                <p class="text-xs text-gray-400 mt-4 text-center">Buka WhatsApp di HP Anda > Perangkat Tertaut > Tautkan Perangkat</p>
+                <button id="btnAddDevice" class="w-full md:w-auto bg-green-600 hover:bg-green-700 text-white font-semibold py-2.5 px-5 rounded-lg transition flex items-center justify-center gap-2 shadow-sm">
+                    <span>+ Tambah WhatsApp Baru</span>
+                </button>
+            </div>
+
+            <!-- Area QR Code -->
+            <div id="qrContainer" class="hidden mb-6 flex flex-col items-center justify-center p-6 bg-gray-50 rounded-lg border border-dashed border-gray-300">
+                <p id="statusText" class="text-blue-600 font-medium mb-4 animate-pulse text-sm md:text-base">Menghubungkan ke server...</p>
+                <div class="bg-white p-2 rounded-lg shadow-sm border border-gray-200">
+                    <img id="qrImage" src="" alt="QR Code WhatsApp" class="hidden w-56 h-56 md:w-64 md:h-64 object-contain">
+                </div>
+                <p class="text-xs text-gray-400 mt-4 text-center">Buka WhatsApp di HP > Perangkat Tertaut > Tautkan Perangkat</p>
+            </div>
+
+            <!-- Daftar Perangkat (Responsif Grid Card) -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                @forelse($devices as $device)
+                    <div class="p-4 rounded-lg border border-gray-200 bg-gray-50/50 flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="text-xs font-mono text-gray-500">{{ $device->session_name }}</span>
+                                @if($device->status === 'connected')
+                                    <span class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-green-100 text-green-700">Connected</span>
+                                @elseif($device->status === 'connecting')
+                                    <span class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-yellow-100 text-yellow-700">Connecting</span>
+                                @else
+                                    <span class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-red-100 text-red-700">Disconnected</span>
+                                @endif
+                            </div>
+                            <p class="text-base font-bold text-gray-800">
+                                {{ $device->whatsapp_number ? '+' . $device->whatsapp_number : 'Belum tertaut' }}
+                            </p>
+                        </div>
+                    </div>
+                @empty
+                    <p class="text-sm text-gray-400 col-span-full">Belum ada perangkat terdaftar.</p>
+                @endforelse
+            </div>
+        </div>
+
+        <!-- Bagian 2: Form Kirim Pesan & Riwayat Outbox -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <!-- Form Kirim Pesan (5 Kolom di Desktop) -->
+            <div class="lg:col-span-5 bg-white rounded-xl shadow-sm p-6 border border-gray-100 h-fit">
+                <h2 class="text-lg font-bold text-gray-800 mb-4">Kirim Pesan Cepat</h2>
+                <form action="/message/send" method="POST" class="space-y-4">
+                    @csrf
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Pilih Pengirim</label>
+                        <select name="device_id" required class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500">
+                            @foreach($devices->where('status', 'connected') as $dev)
+                                <option value="{{ $dev->id }}">+{{ $dev->whatsapp_number }} ({{ $dev->session_name }})</option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Nomor Tujuan</label>
+                        <input type="text" name="target_number" placeholder="Contoh: 08123456789" required class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500">
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Isi Pesan</label>
+                        <textarea name="message" rows="4" placeholder="Tulis pesan Anda di sini..." required class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500"></textarea>
+                    </div>
+
+                    <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 px-4 rounded-lg transition text-sm shadow-sm">
+                        Kirim Pesan Sekarang
+                    </button>
+                </form>
+            </div>
+
+            <!-- Riwayat Outbox (7 Kolom di Desktop) -->
+            <div class="lg:col-span-7 bg-white rounded-xl shadow-sm p-6 border border-gray-100">
+                <h2 class="text-lg font-bold text-gray-800 mb-4">Riwayat Pesan Terakhir</h2>
+                <div class="space-y-3">
+                    @forelse($messages as $msg)
+                        <div class="p-3.5 rounded-lg border border-gray-100 bg-gray-50 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div class="space-y-1">
+                                <div class="flex items-center gap-2">
+                                    <span class="font-semibold text-sm text-gray-800">{{ $msg->target_number }}</span>
+                                    <span class="text-xs text-gray-400">via {{ $msg->device->session_name ?? '-' }}</span>
+                                </div>
+                                <p class="text-xs text-gray-600 line-clamp-2">{{ $msg->message }}</p>
+                                @if($msg->error_log)
+                                    <p class="text-xs text-red-500">{{ $msg->error_log }}</p>
+                                @endif
+                            </div>
+                            <div class="shrink-0">
+                                @if($msg->status === 'sent')
+                                    <span class="px-2.5 py-1 text-xs font-semibold rounded-md bg-green-100 text-green-700">Terkirim</span>
+                                @elseif($msg->status === 'failed')
+                                    <span class="px-2.5 py-1 text-xs font-semibold rounded-md bg-red-100 text-red-700">Gagal</span>
+                                @else
+                                    <span class="px-2.5 py-1 text-xs font-semibold rounded-md bg-yellow-100 text-yellow-700">Pending</span>
+                                @endif
+                            </div>
+                        </div>
+                    @empty
+                        <p class="text-sm text-gray-400">Belum ada riwayat pesan.</p>
+                    @endforelse
+                </div>
             </div>
 
         </div>
     </div>
 
-    <!-- Script Logika Frontend -->
     <script>
         const btnAddDevice = document.getElementById('btnAddDevice');
         const qrContainer = document.getElementById('qrContainer');
         const statusText = document.getElementById('statusText');
         const qrImage = document.getElementById('qrImage');
-        
         let pollingInterval;
 
         btnAddDevice.addEventListener('click', async () => {
-            // 1. Tampilkan area loading dan matikan tombol agar tidak di-klik 2x
             btnAddDevice.disabled = true;
             btnAddDevice.classList.add('opacity-50', 'cursor-not-allowed');
             qrContainer.classList.remove('hidden');
@@ -57,26 +152,21 @@
             qrImage.classList.add('hidden');
 
             try {
-                // 2. Tembak API Laravel untuk membuat sesi
                 const response = await fetch('/device/add', {
                     method: 'POST',
                     headers: {
                         'Accept': 'application/json',
-                        'Content-Type': 'application/json'
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': '{{ csrf_token() }}'
                     }
                 });
-
                 const data = await response.json();
 
                 if (data.status) {
-                    const sessionName = data.session_name;
                     statusText.textContent = "Menyiapkan QR Code, mohon tunggu...";
-                    
-                    // 3. Mulai proses Polling setiap 2 detik untuk mengambil QR Code
-                    startPollingQR(sessionName);
+                    startPollingQR(data.session_name);
                 } else {
                     statusText.textContent = "Gagal: " + data.message;
-                    statusText.classList.replace('text-blue-600', 'text-red-600');
                     btnAddDevice.disabled = false;
                 }
             } catch (error) {
@@ -85,34 +175,37 @@
             }
         });
 
-        // Fungsi untuk mengecek QR Code secara berulang ke Laravel
         function startPollingQR(sessionName) {
-            // Bersihkan interval lama jika ada
             if (pollingInterval) clearInterval(pollingInterval);
 
             pollingInterval = setInterval(async () => {
                 try {
+                    // Cek status koneksi terlebih dahulu
+                    const statusRes = await fetch(`/device/status/${sessionName}`);
+                    const statusData = await statusRes.json();
+
+                    if (statusData.status === 'connected') {
+                        clearInterval(pollingInterval);
+                        statusText.textContent = "Berhasil terhubung! Memuat ulang halaman...";
+                        setTimeout(() => window.location.reload(), 1000);
+                        return;
+                    }
+
+                    // Jika belum connected, ambil gambar QR Code
                     const res = await fetch(`/device/qr/${sessionName}`);
                     const result = await res.json();
 
                     if (result.status === true && result.qr_code) {
-                        // QR Code berhasil didapatkan!
                         qrImage.src = result.qr_code;
                         qrImage.classList.remove('hidden');
                         statusText.textContent = "QR Code siap dipindai!";
-                        statusText.classList.replace('animate-pulse', 'animate-none');
-                        statusText.classList.replace('text-blue-600', 'text-green-600');
-                        
-                        // Hentikan polling agar tidak membebani server terus-menerus
-                        clearInterval(pollingInterval);
-                    } else if (result.status === 'waiting') {
-                        // Node.js masih men-generate QR
-                        statusText.textContent = "Mengambil data QR Code...";
+                        statusText.classList.remove('animate-pulse', 'text-blue-600');
+                        statusText.classList.add('text-green-600');
                     }
                 } catch (error) {
-                    console.error("Gagal mengambil QR:", error);
+                    console.error("Polling error:", error);
                 }
-            }, 2500); // Polling setiap 2.5 detik
+            }, 2500);
         }
     </script>
 </body>
