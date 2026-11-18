@@ -9,6 +9,42 @@
 <body class="bg-gray-50 text-gray-800 font-sans pb-12">
 
     <div class="max-w-5xl mx-auto p-4 md:p-8 mt-4 md:mt-8 space-y-6">
+
+        <!-- Top Bar Profil & Logout -->
+        <div class="bg-white rounded-xl shadow-sm px-6 py-4 border border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+                <p class="text-sm font-bold text-gray-800">Halo, {{ Auth::user()->name }}</p>
+                <p class="text-xs text-gray-500">{{ Auth::user()->email }}</p>
+            </div>
+            <form action="/logout" method="POST">
+                @csrf
+                <button type="submit" class="w-full sm:w-auto px-4 py-2 text-xs font-semibold rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 transition">
+                    Keluar (Logout)
+                </button>
+            </form>
+        </div>
+
+        <!-- Panel Kunci REST API Pribadi -->
+        <div class="bg-white rounded-xl shadow-sm p-6 border border-gray-100 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div class="space-y-1 flex-1">
+                <h2 class="text-sm font-bold text-gray-800">REST API Key Anda</h2>
+                <p class="text-xs text-gray-500">Gunakan header <code class="bg-gray-100 px-1.5 py-0.5 rounded text-gray-700">X-API-KEY</code> untuk mengirim pesan dari aplikasi lain.</p>
+                <div class="pt-1 flex items-center gap-2">
+                    <input type="text" id="apiKeyInput" readonly value="{{ Auth::user()->api_key }}"
+                        class="w-full max-w-md bg-gray-50 border border-gray-200 rounded-lg px-3 py-1.5 text-xs font-mono text-gray-700">
+                    <button type="button" onclick="navigator.clipboard.writeText(document.getElementById('apiKeyInput').value); alert('API Key berhasil disalin!');"
+                        class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-gray-800 hover:bg-gray-900 text-white transition shrink-0">
+                        Salin
+                    </button>
+                </div>
+            </div>
+            <form action="/api-key/regenerate" method="POST" onsubmit="return confirm('Buat ulang API Key? Kunci lama akan langsung tidak berlaku.');">
+                @csrf
+                <button type="submit" class="w-full md:w-auto px-4 py-2 text-xs font-semibold rounded-lg border border-gray-300 hover:bg-gray-50 text-gray-700 transition">
+                    Generate Ulang Key
+                </button>
+            </form>
+        </div>
         
         <!-- Notifikasi Flash Message -->
         @if(session('success'))
