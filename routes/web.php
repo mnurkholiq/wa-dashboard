@@ -28,5 +28,6 @@ Route::middleware('auth')->group(function () {
     Route::post('/device/{id}/disconnect', [DeviceController::class, 'disconnectDevice']);
     Route::post('/device/{id}/reconnect', [DeviceController::class, 'reconnectDevice']);
     Route::delete('/device/{id}', [DeviceController::class, 'deleteDevice']);
-    Route::post('/message/send', [DeviceController::class, 'sendMessage']);
+    Route::post('/message/send', [DeviceController::class, 'sendMessage']);    
+    Route::post('/message/broadcast', [DeviceController::class, 'broadcast']);
 });
