@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Jobs\SendBroadcastMessageJob;
 use App\Models\Device;
 use App\Models\OutboxMessage;
 use Illuminate\Http\Request;
@@ -201,5 +202,77 @@ class DeviceController extends Controller
             ]);
             return back()->with('error', 'Server Node.js tidak merespons.');
         }
+    }
+
+    public function broadcast(Request $request)
+    {
+        $request->validate([
+            'device_id' => 'required|integer',
+            'targets'   => 'required|string',
+            'message'   => 'required|string',
+            'min_delay' => 'required|integer|min:2|max:300',
+            'max_delay' => 'required|integer|gte:min_delay|max:600',
+        ]);
+
+        $userId = Auth::id();
+        $device = Device::where('user_id', $userId)
+            ->where('status', 'connected')
+            ->findOrFail($request->device_id);
+
+        $lines = preg_split('/\r\n|\r|\n/', trim($request->targets));
+        $cumulativeDelay = 0;
+        $queuedCount = 0;
+
+        foreach ($lines as $line) {
+            $line = trim($line);
+            if ($line === '') {
+                continue;
+            }
+
+            // Mendukung format "08123456789" atau "08123456789|Nama Penerima"
+            $parts = explode('|', $line, 2);
+            $rawNumber = preg_replace('/[^0-9]/', '', trim($parts[0]));
+            $recipientName = isset($parts[1]) ? trim($parts[1]) : 'Kak';
+
+            if (strlen($rawNumber) < 9) {
+                continue;
+            }
+
+            // Ganti variabel {nama} lalu proses variasi Spintax {opsi1|opsi2}
+            $personalizedMsg = str_replace('{nama}', $recipientName, $request->message);
+            $finalMessage = $this->parseSpintax($personalizedMsg);
+
+            $outbox = OutboxMessage::create([
+                'user_id'       => $userId,
+                'device_id'     => $device->id,
+                'target_number' => $rawNumber,
+                'message'       => $finalMessage,
+                'status'        => 'pending',
+            ]);
+
+            // Pesan pertama langsung diproses, pesan berikutnya diberi jeda acak kumulatif
+            if ($queuedCount > 0) {
+                $cumulativeDelay += random_int((int) $request->min_delay, (int) $request->max_delay);
+            }
+
+            SendBroadcastMessageJob::dispatch($outbox->id)
+                ->delay(now()->addSeconds($cumulativeDelay));
+
+            $queuedCount++;
+        }
+
+        if ($queuedCount === 0) {
+            return back()->with('error', 'Tidak ada nomor tujuan yang valid.');
+        }
+
+        return back()->with('success', "{$queuedCount} pesan berhasil masuk antrean broadcast dengan jeda acak {$request->min_delay}–{$request->max_delay} detik.");
+    }
+
+    private function parseSpintax(string $text): string
+    {
+        return preg_replace_callback('/\{([^{}]+)\}/', function ($matches) {
+            $options = explode('|', $matches[1]);
+            return $options[array_rand($options)];
+        }, $text);
     }
 }
