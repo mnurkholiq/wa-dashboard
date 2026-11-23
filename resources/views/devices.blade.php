@@ -132,10 +132,22 @@
         <!-- Bagian 2: Form Kirim Pesan & Riwayat Outbox -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
             
-            <!-- Form Kirim Pesan (5 Kolom di Desktop) -->
+            <!-- Form Kirim Pesan & Broadcast (5 Kolom di Desktop) -->
             <div class="lg:col-span-5 bg-white rounded-xl shadow-sm p-6 border border-gray-100 h-fit">
-                <h2 class="text-lg font-bold text-gray-800 mb-4">Kirim Pesan Cepat</h2>
-                <form action="/message/send" method="POST" class="space-y-4">
+                <!-- Navigasi Tab -->
+                <div class="flex border-b border-gray-200 mb-4">
+                    <button type="button" id="tabSingleBtn" onclick="switchMessageTab('single')"
+                        class="flex-1 pb-2.5 text-sm font-semibold border-b-2 border-blue-600 text-blue-600 transition">
+                        Kirim Satuan
+                    </button>
+                    <button type="button" id="tabBroadcastBtn" onclick="switchMessageTab('broadcast')"
+                        class="flex-1 pb-2.5 text-sm font-semibold border-b-2 border-transparent text-gray-500 hover:text-gray-700 transition">
+                        Broadcast Massal
+                    </button>
+                </div>
+
+                <!-- Tab 1: Form Kirim Satuan -->
+                <form id="formSingle" action="/message/send" method="POST" class="space-y-4">
                     @csrf
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-1">Pilih Pengirim</label>
@@ -158,6 +170,52 @@
 
                     <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 px-4 rounded-lg transition text-sm shadow-sm">
                         Kirim Pesan Sekarang
+                    </button>
+                </form>
+
+                <!-- Tab 2: Form Broadcast Massal -->
+                <form id="formBroadcast" action="/message/broadcast" method="POST" class="hidden space-y-4">
+                    @csrf
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Pilih Pengirim</label>
+                        <select name="device_id" required class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500">
+                            @foreach($devices->where('status', 'connected') as $dev)
+                                <option value="{{ $dev->id }}">+{{ $dev->whatsapp_number }} ({{ $dev->session_name }})</option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Daftar Nomor Tujuan (1 per baris)</label>
+                        <textarea name="targets" rows="4" required
+                            placeholder="08123456789|Budi&#10;08567891234|Siti&#10;08987654321"
+                            class="w-full rounded-lg border border-gray-300 px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-green-500"></textarea>
+                        <p class="text-[11px] text-gray-400 mt-1">Gunakan pemisah <code class="bg-gray-100 px-1 rounded">|Nama</code> jika ingin memakai variabel <code class="bg-gray-100 px-1 rounded">{nama}</code>.</p>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Template Pesan (Mendukung Spintax)</label>
+                        <textarea name="message" rows="4" required
+                            placeholder="{Halo|Hai|Selamat pagi} {nama}, informasi tagihan bulan ini sudah tersedia."
+                            class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500"></textarea>
+                        <p class="text-[11px] text-gray-400 mt-1">Format <code class="bg-gray-100 px-1 rounded">{kata1|kata2}</code> akan diacak otomatis tiap penerima.</p>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700 mb-1">Jeda Min (Detik)</label>
+                            <input type="number" name="min_delay" value="5" min="2" max="300" required
+                                class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700 mb-1">Jeda Maks (Detik)</label>
+                            <input type="number" name="max_delay" value="15" min="2" max="600" required
+                                class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-green-500">
+                        </div>
+                    </div>
+
+                    <button type="submit" class="w-full bg-green-600 hover:bg-green-700 text-white font-semibold py-2.5 px-4 rounded-lg transition text-sm shadow-sm">
+                        Mulai Antrean Broadcast
                     </button>
                 </form>
             </div>
@@ -294,6 +352,25 @@
                     console.error("Polling error:", error);
                 }
             }, 2500);
+        }
+
+        function switchMessageTab(tab) {
+            const formSingle = document.getElementById('formSingle');
+            const formBroadcast = document.getElementById('formBroadcast');
+            const tabSingleBtn = document.getElementById('tabSingleBtn');
+            const tabBroadcastBtn = document.getElementById('tabBroadcastBtn');
+
+            if (tab === 'single') {
+                formSingle.classList.remove('hidden');
+                formBroadcast.classList.add('hidden');
+                tabSingleBtn.className = "flex-1 pb-2.5 text-sm font-semibold border-b-2 border-blue-600 text-blue-600 transition";
+                tabBroadcastBtn.className = "flex-1 pb-2.5 text-sm font-semibold border-b-2 border-transparent text-gray-500 hover:text-gray-700 transition";
+            } else {
+                formSingle.classList.add('hidden');
+                formBroadcast.classList.remove('hidden');
+                tabBroadcastBtn.className = "flex-1 pb-2.5 text-sm font-semibold border-b-2 border-green-600 text-green-600 transition";
+                tabSingleBtn.className = "flex-1 pb-2.5 text-sm font-semibold border-b-2 border-transparent text-gray-500 hover:text-gray-700 transition";
+            }
         }
     </script>
 </body>
