@@ -372,6 +372,14 @@
                 tabSingleBtn.className = "flex-1 pb-2.5 text-sm font-semibold border-b-2 border-transparent text-gray-500 hover:text-gray-700 transition";
             }
         }
+
+        // Otomatis muat ulang halaman setiap 5 detik jika masih ada pesan berstatus Pending
+        const hasPendingMessages = @json($messages->contains('status', 'pending'));
+        if (hasPendingMessages) {
+            setTimeout(() => {
+                window.location.reload();
+            }, 5000);
+        }
     </script>
 </body>
 </html>
