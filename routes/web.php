@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ContactController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DeviceController;
@@ -30,4 +31,12 @@ Route::middleware('auth')->group(function () {
     Route::delete('/device/{id}', [DeviceController::class, 'deleteDevice']);
     Route::post('/message/send', [DeviceController::class, 'sendMessage']);    
     Route::post('/message/broadcast', [DeviceController::class, 'broadcast']);
+    // Database Kontak & Pengelompokan
+    Route::get('/contacts', [ContactController::class, 'index']);
+    Route::post('/contacts/groups', [ContactController::class, 'storeGroup']);
+    Route::delete('/contacts/groups/{id}', [ContactController::class, 'destroyGroup']);
+    Route::post('/contacts', [ContactController::class, 'storeContact']);
+    Route::post('/contacts/bulk', [ContactController::class, 'bulkAction']);
+    Route::post('/contacts/import', [ContactController::class, 'import']);
+    Route::delete('/contacts/{id}', [ContactController::class, 'destroyContact']);
 });
