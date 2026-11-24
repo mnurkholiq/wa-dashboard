@@ -156,19 +156,35 @@ class ContactController extends Controller
         $rows   = SpreadsheetReader::readRows($file->getRealPath(), $file->getClientOriginalExtension());
 
         if (count($rows) < 2) {
-            return back()->with('error', 'File kosong atau hanya berisi baris header.');
+            return back()->with('error', 'File kosong atau tidak memiliki baris data.');
         }
 
-        // Pemetaan otomatis header Excel sesuai struktur contoh data contact
-        $headers    = array_map(fn($h) => strtolower(trim((string) $h)), $rows[0]);
-        $idxMember  = $this->findColumnIndex($headers, ['no member', 'member', 'no_member', 'id']);
-        $idxName    = $this->findColumnIndex($headers, ['nama donatur', 'nama', 'name', 'pelanggan']);
-        $idxFr      = $this->findColumnIndex($headers, ['nama fr', 'fr', 'kategori', 'grup']);
-        $idxAddress = $this->findColumnIndex($headers, ['alamat pengambilan', 'alamat', 'address']);
-        $idxPhone   = $this->findColumnIndex($headers, ['hp', 'no hp', 'telepon', 'wa', 'whatsapp', 'phone']);
+        // Pindai 15 baris pertama untuk menemukan baris header yang memuat kolom Hp / Phone / WA
+        $headerRowIndex = null;
+        $idxMember      = null;
+        $idxName        = null;
+        $idxFr          = null;
+        $idxAddress     = null;
+        $idxPhone       = null;
 
-        if ($idxPhone === null) {
-            return back()->with('error', 'Kolom nomor HP ("Hp" / "Phone" / "WA") tidak ditemukan pada baris pertama file.');
+        $scanLimit = min(15, count($rows));
+        for ($r = 0; $r < $scanLimit; $r++) {
+            $candidateHeaders = array_map(fn($h) => strtolower(trim((string) $h)), $rows[$r]);
+            $foundPhone = $this->findColumnIndex($candidateHeaders, ['hp', 'no hp', 'telepon', 'wa', 'whatsapp', 'phone']);
+
+            if ($foundPhone !== null) {
+                $headerRowIndex = $r;
+                $idxPhone       = $foundPhone;
+                $idxMember      = $this->findColumnIndex($candidateHeaders, ['no member', 'member', 'no_member']);
+                $idxName        = $this->findColumnIndex($candidateHeaders, ['nama donatur', 'nama', 'name', 'pelanggan']);
+                $idxFr          = $this->findColumnIndex($candidateHeaders, ['nama fr', 'fr', 'kategori', 'grup']);
+                $idxAddress     = $this->findColumnIndex($candidateHeaders, ['alamat pengambilan', 'alamat', 'address']);
+                break;
+            }
+        }
+
+        if ($headerRowIndex === null || $idxPhone === null) {
+            return back()->with('error', 'Kolom nomor HP ("Hp" / "Phone" / "WA") tidak ditemukan pada 15 baris pertama file.');
         }
 
         $defaultGroupId = null;
@@ -181,11 +197,13 @@ class ContactController extends Controller
         $groupCache = [];
         $imported   = 0;
 
-        for ($i = 1; $i < count($rows); $i++) {
+        // Mulai baca data dari baris tepat di bawah header
+        for ($i = $headerRowIndex + 1; $i < count($rows); $i++) {
             $row      = $rows[$i];
             $rawPhone = $row[$idxPhone] ?? '';
             $phone    = self::normalizePhone((string) $rawPhone);
 
+            // Otomatis melewati baris kosong atau baris total di bagian bawah Excel
             if (strlen($phone) < 9) {
                 continue;
             }
