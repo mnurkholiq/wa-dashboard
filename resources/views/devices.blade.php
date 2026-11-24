@@ -10,18 +10,22 @@
 
     <div class="max-w-5xl mx-auto p-4 md:p-8 mt-4 md:mt-8 space-y-6">
 
-        <!-- Top Bar Profil & Logout -->
-        <div class="bg-white rounded-xl shadow-sm px-6 py-4 border border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-                <p class="text-sm font-bold text-gray-800">Halo, {{ Auth::user()->name }}</p>
-                <p class="text-xs text-gray-500">{{ Auth::user()->email }}</p>
+        <!-- Navbar Utama -->
+        <div class="bg-white rounded-xl shadow-sm px-6 py-4 border border-gray-100 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div class="flex flex-wrap items-center gap-2">
+                <a href="/devices" class="px-4 py-2 text-sm font-semibold rounded-lg bg-green-600 text-white">Perangkat & Broadcast</a>
+                <a href="/contacts" class="px-4 py-2 text-sm font-semibold rounded-lg text-gray-600 hover:bg-gray-100 transition">Database Kontak</a>
             </div>
-            <form action="/logout" method="POST">
-                @csrf
-                <button type="submit" class="w-full sm:w-auto px-4 py-2 text-xs font-semibold rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 transition">
-                    Keluar (Logout)
-                </button>
-            </form>
+            <div class="flex items-center gap-3">
+                <div class="text-right">
+                    <p class="text-xs font-bold text-gray-800">{{ Auth::user()->name }}</p>
+                    <p class="text-[11px] text-gray-400">{{ Auth::user()->email }}</p>
+                </div>
+                <form action="/logout" method="POST">
+                    @csrf
+                    <button type="submit" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700">Keluar</button>
+                </form>
+            </div>
         </div>
 
         <!-- Panel Kunci REST API Pribadi -->
@@ -186,11 +190,27 @@
                     </div>
 
                     <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">Daftar Nomor Tujuan (1 per baris)</label>
-                        <textarea name="targets" rows="4" required
-                            placeholder="08123456789|Budi&#10;08567891234|Siti&#10;08987654321"
-                            class="w-full rounded-lg border border-gray-300 px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-green-500"></textarea>
-                        <p class="text-[11px] text-gray-400 mt-1">Gunakan pemisah <code class="bg-gray-100 px-1 rounded">|Nama</code> jika ingin memakai variabel <code class="bg-gray-100 px-1 rounded">{nama}</code>.</p>
+                        <label class="block text-xs font-medium text-gray-700 mb-1">Sumber Daftar Penerima</label>
+                        <select name="target_source" id="bcTargetSource" onchange="toggleTargetSource()" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm">
+                            <option value="group">Pilih dari Kelompok Kontak (Database)</option>
+                            <option value="manual">Input Nomor Manual</option>
+                        </select>
+                    </div>
+
+                    <div id="bcGroupBox">
+                        <label class="block text-xs font-medium text-gray-700 mb-1">Pilih Kelompok Kontak</label>
+                        <select name="contact_group_id" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm">
+                            <option value="all">Semua Kontak ({{ $totalContacts }} kontak)</option>
+                            @foreach($groups as $grp)
+                                <option value="{{ $grp->id }}">{{ $grp->name }} ({{ $grp->contacts_count }} kontak)</option>
+                            @endforeach
+                            <option value="none">Kontak Tanpa Kelompok</option>
+                        </select>
+                    </div>
+
+                    <div id="bcManualBox" class="hidden">
+                        <label class="block text-xs font-medium text-gray-700 mb-1">Daftar Nomor Tujuan (1 per baris)</label>
+                        <textarea name="targets" rows="3" placeholder="08123456789|Budi&#10;08567891234|Siti" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-xs font-mono"></textarea>
                     </div>
 
                     <div>
@@ -379,6 +399,12 @@
             setTimeout(() => {
                 window.location.reload();
             }, 5000);
+        }
+
+        function toggleTargetSource() {
+            const source = document.getElementById('bcTargetSource').value;
+            document.getElementById('bcGroupBox').classList.toggle('hidden', source !== 'group');
+            document.getElementById('bcManualBox').classList.toggle('hidden', source !== 'manual');
         }
     </script>
 </body>
