@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Contact;
+use App\Models\ContactGroup;
 use App\Jobs\SendBroadcastMessageJob;
 use App\Models\Device;
 use App\Models\OutboxMessage;
@@ -21,10 +23,15 @@ class DeviceController extends Controller
         $messages = OutboxMessage::with('device')
             ->where('user_id', $userId)
             ->orderBy('id', 'desc')
-            ->limit(10)
+            ->limit(15)
             ->get();
+        $groups = ContactGroup::withCount('contacts')
+            ->where('user_id', $userId)
+            ->orderBy('name')
+            ->get();
+        $totalContacts = Contact::where('user_id', $userId)->count();
 
-        return view('devices', compact('devices', 'messages'));
+        return view('devices', compact('devices', 'messages', 'groups', 'totalContacts'));
     }
 
     public function addDevice(Request $request)
@@ -207,11 +214,13 @@ class DeviceController extends Controller
     public function broadcast(Request $request)
     {
         $request->validate([
-            'device_id' => 'required|integer',
-            'targets'   => 'required|string',
-            'message'   => 'required|string',
-            'min_delay' => 'required|integer|min:2|max:300',
-            'max_delay' => 'required|integer|gte:min_delay|max:600',
+            'device_id'        => 'required|integer',
+            'target_source'    => 'required|in:group,manual',
+            'contact_group_id' => 'nullable|string',
+            'targets'          => 'nullable|string',
+            'message'          => 'required|string',
+            'min_delay'        => 'required|integer|min:2|max:300',
+            'max_delay'        => 'required|integer|gte:min_delay|max:600',
         ]);
 
         $userId = Auth::id();
@@ -219,38 +228,71 @@ class DeviceController extends Controller
             ->where('status', 'connected')
             ->findOrFail($request->device_id);
 
-        $lines = preg_split('/\r\n|\r|\n/', trim($request->targets));
+        $recipients = [];
+
+        if ($request->target_source === 'group') {
+            $contactQuery = Contact::where('user_id', $userId);
+
+            if ($request->contact_group_id === 'none') {
+                $contactQuery->whereNull('contact_group_id');
+            } elseif ($request->filled('contact_group_id') && $request->contact_group_id !== 'all') {
+                $contactQuery->where('contact_group_id', $request->contact_group_id);
+            }
+
+            foreach ($contactQuery->get() as $c) {
+                $recipients[] = [
+                    'phone'     => $c->phone,
+                    'nama'      => $c->name ?: 'Kak',
+                    'no_member' => $c->member_no ?: '-',
+                    'nama_fr'   => $c->fr_name ?: '-',
+                    'alamat'    => $c->address ?: '-',
+                ];
+            }
+        } else {
+            $lines = preg_split('/\r\n|\r|\n/', trim((string) $request->targets));
+            foreach ($lines as $line) {
+                $line = trim($line);
+                if ($line === '') {
+                    continue;
+                }
+                $parts = explode('|', $line, 2);
+                $phone = ContactController::normalizePhone($parts[0]);
+                if (strlen($phone) < 9) {
+                    continue;
+                }
+                $recipients[] = [
+                    'phone'     => $phone,
+                    'nama'      => isset($parts[1]) && trim($parts[1]) !== '' ? trim($parts[1]) : 'Kak',
+                    'no_member' => '-',
+                    'nama_fr'   => '-',
+                    'alamat'    => '-',
+                ];
+            }
+        }
+
+        if (count($recipients) === 0) {
+            return back()->with('error', 'Tidak ada kontak tujuan yang valid pada kelompok/daftar tersebut.');
+        }
+
         $cumulativeDelay = 0;
         $queuedCount = 0;
 
-        foreach ($lines as $line) {
-            $line = trim($line);
-            if ($line === '') {
-                continue;
-            }
-
-            // Mendukung format "08123456789" atau "08123456789|Nama Penerima"
-            $parts = explode('|', $line, 2);
-            $rawNumber = preg_replace('/[^0-9]/', '', trim($parts[0]));
-            $recipientName = isset($parts[1]) ? trim($parts[1]) : 'Kak';
-
-            if (strlen($rawNumber) < 9) {
-                continue;
-            }
-
-            // Ganti variabel {nama} lalu proses variasi Spintax {opsi1|opsi2}
-            $personalizedMsg = str_replace('{nama}', $recipientName, $request->message);
-            $finalMessage = $this->parseSpintax($personalizedMsg);
+        foreach ($recipients as $item) {
+            $personalized = str_replace(
+                ['{nama}', '{no_member}', '{nama_fr}', '{alamat}'],
+                [$item['nama'], $item['no_member'], $item['nama_fr'], $item['alamat']],
+                $request->message
+            );
+            $finalMessage = $this->parseSpintax($personalized);
 
             $outbox = OutboxMessage::create([
                 'user_id'       => $userId,
                 'device_id'     => $device->id,
-                'target_number' => $rawNumber,
+                'target_number' => $item['phone'],
                 'message'       => $finalMessage,
                 'status'        => 'pending',
             ]);
 
-            // Pesan pertama langsung diproses, pesan berikutnya diberi jeda acak kumulatif
             if ($queuedCount > 0) {
                 $cumulativeDelay += random_int((int) $request->min_delay, (int) $request->max_delay);
             }
@@ -259,10 +301,6 @@ class DeviceController extends Controller
                 ->delay(now()->addSeconds($cumulativeDelay));
 
             $queuedCount++;
-        }
-
-        if ($queuedCount === 0) {
-            return back()->with('error', 'Tidak ada nomor tujuan yang valid.');
         }
 
         return back()->with('success', "{$queuedCount} pesan berhasil masuk antrean broadcast dengan jeda acak {$request->min_delay}–{$request->max_delay} detik.");
