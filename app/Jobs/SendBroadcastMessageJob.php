@@ -28,20 +28,25 @@ class SendBroadcastMessageJob implements ShouldQueue
         }
 
         $device = $outbox->device;
-
         if (!$device || $device->status !== 'connected') {
             $outbox->update([
                 'status'    => 'failed',
-                'error_log' => 'Perangkat pengirim terputus saat jadwal kirim tiba.'
+                'error_log' => 'Perangkat terputus saat jadwal kirim tiba.'
             ]);
             return;
         }
 
+        $absoluteImagePath = $outbox->image_path
+            ? public_path($outbox->image_path)
+            : null;
+
         try {
-            $response = Http::timeout(20)->post('http://localhost:3000/api/message/send', [
+            $response = Http::timeout(30)->post('http://localhost:3000/api/message/send', [
                 'sessionName'  => $device->session_name,
                 'targetNumber' => $outbox->target_number,
                 'message'      => $outbox->message,
+                'imagePath'    => $absoluteImagePath,
+                'sendMode'     => $outbox->send_mode ?? 'text_only',
             ]);
 
             if ($response->successful() && $response->json('status') === true) {
@@ -54,12 +59,12 @@ class SendBroadcastMessageJob implements ShouldQueue
 
             $outbox->update([
                 'status'    => 'failed',
-                'error_log' => $response->json('message') ?? 'Gagal mengirim dari Node.js',
+                'error_log' => $response->json('message') ?? 'Gagal dari Node.js',
             ]);
         } catch (\Exception $e) {
             $outbox->update([
                 'status'    => 'failed',
-                'error_log' => 'Koneksi ke Node.js gagal: ' . $e->getMessage(),
+                'error_log' => 'Koneksi gagal: ' . $e->getMessage(),
             ]);
         }
     }
