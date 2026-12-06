@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\TemplateController;
 use App\Http\Controllers\ContactController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
@@ -39,4 +40,8 @@ Route::middleware('auth')->group(function () {
     Route::post('/contacts/bulk', [ContactController::class, 'bulkAction']);
     Route::post('/contacts/import', [ContactController::class, 'import']);
     Route::delete('/contacts/{id}', [ContactController::class, 'destroyContact']);
+    // Di dalam Route::middleware('auth')->group(function () { ... });
+    Route::get('/templates', [TemplateController::class, 'index']);
+    Route::post('/templates', [TemplateController::class, 'store']);
+    Route::delete('/templates/{id}', [TemplateController::class, 'destroy']);
 });
