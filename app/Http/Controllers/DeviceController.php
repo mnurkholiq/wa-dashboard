@@ -2,10 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Jobs\SendBroadcastMessageJob;
 use App\Models\Contact;
 use App\Models\ContactGroup;
-use App\Jobs\SendBroadcastMessageJob;
 use App\Models\Device;
+use App\Models\MessageTemplate;
 use App\Models\OutboxMessage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -30,8 +31,11 @@ class DeviceController extends Controller
             ->orderBy('name')
             ->get();
         $totalContacts = Contact::where('user_id', $userId)->count();
+        $templates = MessageTemplate::where('user_id', $userId)
+            ->orderBy('id', 'desc')
+            ->get();
 
-        return view('devices', compact('devices', 'messages', 'groups', 'totalContacts'));
+        return view('devices', compact('devices', 'messages', 'groups', 'totalContacts', 'templates'));
     }
 
     public function addDevice(Request $request)
@@ -116,7 +120,6 @@ class DeviceController extends Controller
     public function reconnectDevice($id)
     {
         $device = Device::where('user_id', Auth::id())->findOrFail($id);
-
         $device->update(['status' => 'connecting']);
 
         try {
@@ -164,48 +167,80 @@ class DeviceController extends Controller
     public function sendMessage(Request $request)
     {
         $request->validate([
-            'device_id'     => 'required|integer',
-            'target_number' => 'required|string|max:20',
-            'message'       => 'required|string'
+            'device_id'      => 'required|integer',
+            'target_number'  => 'required|string|max:25',
+            'send_mode'      => 'required|in:text_only,image_only,image_caption,image_and_text_separate',
+            'message'        => 'nullable|string',
+            'template_id'    => 'nullable|integer',
+            'image'          => 'nullable|image|mimes:jpg,jpeg,png,webp|max:4096',
+            'save_template'  => 'nullable|boolean',
+            'template_title' => 'nullable|string|max:120',
         ]);
 
         $userId = Auth::id();
         $device = Device::where('user_id', $userId)->findOrFail($request->device_id);
+        $mode = $request->send_mode;
+        $imagePath = $this->resolveImagePath($request, $userId);
+
+        if ($mode !== 'text_only' && !$imagePath) {
+            return back()->with('error', 'Mode pengiriman gambar wajib mengunggah gambar atau memilih template bergambar.');
+        }
+
+        $textMessage = trim((string) $request->message);
+        if ($mode !== 'image_only' && $textMessage === '') {
+            return back()->with('error', 'Isi pesan teks wajib diisi.');
+        }
+
+        if ($request->boolean('save_template') && $request->filled('template_title')) {
+            MessageTemplate::create([
+                'user_id'    => $userId,
+                'title'      => $request->template_title,
+                'send_mode'  => $mode,
+                'message'    => $textMessage ?: null,
+                'image_path' => $imagePath,
+            ]);
+        }
+
+        $phone = ContactController::normalizePhone($request->target_number);
 
         $outbox = OutboxMessage::create([
             'user_id'       => $userId,
             'device_id'     => $device->id,
-            'target_number' => $request->target_number,
-            'message'       => $request->message,
-            'status'        => 'pending'
+            'target_number' => $phone,
+            'message'       => $textMessage,
+            'send_mode'     => $mode,
+            'image_path'    => $imagePath,
+            'status'        => 'pending',
         ]);
 
         try {
-            $response = Http::post("{$this->nodeUrl}/api/message/send", [
+            $response = Http::timeout(30)->post("{$this->nodeUrl}/api/message/send", [
                 'sessionName'  => $device->session_name,
-                'targetNumber' => $request->target_number,
-                'message'      => $request->message
+                'targetNumber' => $phone,
+                'message'      => $textMessage,
+                'imagePath'    => $imagePath ? public_path($imagePath) : null,
+                'sendMode'     => $mode,
             ]);
 
             if ($response->successful() && $response->json('status') === true) {
                 $outbox->update([
                     'status'  => 'sent',
-                    'sent_at' => now()
+                    'sent_at' => now(),
                 ]);
-                return back()->with('success', 'Pesan berhasil dikirim ke ' . $request->target_number);
+                return back()->with('success', 'Pesan berhasil dikirim ke ' . $phone);
             }
 
             $errorMsg = $response->json('message') ?? 'Gagal mengirim dari Node.js';
             $outbox->update([
                 'status'    => 'failed',
-                'error_log' => $errorMsg
+                'error_log' => $errorMsg,
             ]);
             return back()->with('error', 'Gagal: ' . $errorMsg);
 
         } catch (\Exception $e) {
             $outbox->update([
                 'status'    => 'failed',
-                'error_log' => $e->getMessage()
+                'error_log' => $e->getMessage(),
             ]);
             return back()->with('error', 'Server Node.js tidak merespons.');
         }
@@ -218,7 +253,12 @@ class DeviceController extends Controller
             'target_source'    => 'required|in:group,manual',
             'contact_group_id' => 'nullable|string',
             'targets'          => 'nullable|string',
-            'message'          => 'required|string',
+            'send_mode'        => 'required|in:text_only,image_only,image_caption,image_and_text_separate',
+            'message'          => 'nullable|string',
+            'template_id'      => 'nullable|integer',
+            'image'            => 'nullable|image|mimes:jpg,jpeg,png,webp|max:4096',
+            'save_template'    => 'nullable|boolean',
+            'template_title'   => 'nullable|string|max:120',
             'min_delay'        => 'required|integer|min:2|max:300',
             'max_delay'        => 'required|integer|gte:min_delay|max:600',
         ]);
@@ -227,6 +267,28 @@ class DeviceController extends Controller
         $device = Device::where('user_id', $userId)
             ->where('status', 'connected')
             ->findOrFail($request->device_id);
+
+        $mode = $request->send_mode;
+        $imagePath = $this->resolveImagePath($request, $userId);
+
+        if ($mode !== 'text_only' && !$imagePath) {
+            return back()->with('error', 'Mode pengiriman gambar wajib mengunggah gambar atau memilih template bergambar.');
+        }
+
+        $rawTemplateText = trim((string) $request->message);
+        if ($mode !== 'image_only' && $rawTemplateText === '') {
+            return back()->with('error', 'Isi pesan teks wajib diisi.');
+        }
+
+        if ($request->boolean('save_template') && $request->filled('template_title')) {
+            MessageTemplate::create([
+                'user_id'    => $userId,
+                'title'      => $request->template_title,
+                'send_mode'  => $mode,
+                'message'    => $rawTemplateText ?: null,
+                'image_path' => $imagePath,
+            ]);
+        }
 
         $recipients = [];
 
@@ -278,18 +340,23 @@ class DeviceController extends Controller
         $queuedCount = 0;
 
         foreach ($recipients as $item) {
-            $personalized = str_replace(
-                ['{nama}', '{no_member}', '{nama_fr}', '{alamat}'],
-                [$item['nama'], $item['no_member'], $item['nama_fr'], $item['alamat']],
-                $request->message
-            );
-            $finalMessage = $this->parseSpintax($personalized);
+            $finalMessage = '';
+            if ($mode !== 'image_only') {
+                $personalized = str_replace(
+                    ['{nama}', '{no_member}', '{nama_fr}', '{alamat}'],
+                    [$item['nama'], $item['no_member'], $item['nama_fr'], $item['alamat']],
+                    $rawTemplateText
+                );
+                $finalMessage = $this->parseSpintax($personalized);
+            }
 
             $outbox = OutboxMessage::create([
                 'user_id'       => $userId,
                 'device_id'     => $device->id,
                 'target_number' => $item['phone'],
                 'message'       => $finalMessage,
+                'send_mode'     => $mode,
+                'image_path'    => $imagePath,
                 'status'        => 'pending',
             ]);
 
@@ -304,6 +371,29 @@ class DeviceController extends Controller
         }
 
         return back()->with('success', "{$queuedCount} pesan berhasil masuk antrean broadcast dengan jeda acak {$request->min_delay}–{$request->max_delay} detik.");
+    }
+
+    private function resolveImagePath(Request $request, int $userId): ?string
+    {
+        if ($request->hasFile('image')) {
+            $uploadDir = public_path('uploads/broadcasts');
+            if (!is_dir($uploadDir)) {
+                mkdir($uploadDir, 0755, true);
+            }
+            $file = $request->file('image');
+            $filename = time() . '_' . Str::random(8) . '.' . $file->getClientOriginalExtension();
+            $file->move($uploadDir, $filename);
+            return 'uploads/broadcasts/' . $filename;
+        }
+
+        if ($request->filled('template_id')) {
+            $tpl = MessageTemplate::where('user_id', $userId)->find($request->template_id);
+            if ($tpl && $tpl->image_path && file_exists(public_path($tpl->image_path))) {
+                return $tpl->image_path;
+            }
+        }
+
+        return null;
     }
 
     private function parseSpintax(string $text): string
