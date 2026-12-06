@@ -41,7 +41,7 @@
                         @csrf
                         <div>
                             <label class="block text-xs font-medium text-gray-700 mb-1">Judul Template *</label>
-                            <input type="text" name="title" required placeholder="mis: Info Aqiqah Bayi G"
+                            <input type="text" name="title" required placeholder="mis: Campaign Surga Desa"
                                 class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm">
                         </div>
 
