@@ -280,52 +280,27 @@
             <div class="lg:col-span-7 bg-white rounded-xl shadow-sm p-6 border border-gray-100">
                 <div class="flex items-center justify-between mb-4">
                     <h2 class="text-lg font-bold text-gray-800">Riwayat & Antrean Pesan</h2>
-                    <span class="text-xs text-gray-400">15 pesan terakhir</span>
+                    <span id="outboxLive" class="text-xs text-gray-400">Diperbarui otomatis</span>
                 </div>
-                <div class="overflow-x-auto">
-                    <table class="w-full text-left border-collapse">
-                        <thead>
-                            <tr class="border-b border-gray-200 text-xs text-gray-500 uppercase">
-                                <th class="py-3 px-2">Tujuan</th>
-                                <th class="py-3 px-2">Pesan & Format</th>
-                                <th class="py-3 px-2">Status</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-gray-100 text-sm">
-                            @forelse($messages as $msg)
-                                <tr class="hover:bg-gray-50/70">
-                                    <td class="py-3 px-2 font-mono text-xs text-gray-700 align-top">+{{ $msg->target_number }}</td>
-                                    <td class="py-3 px-2 text-xs text-gray-600 align-top">
-                                        @if(($msg->send_mode ?? 'text_only') !== 'text_only')
-                                            <span class="inline-block mb-1 px-1.5 py-0.5 rounded bg-purple-100 text-purple-700 text-[10px] font-semibold">
-                                                @if($msg->send_mode === 'image_caption') Gambar + Caption
-                                                @elseif($msg->send_mode === 'image_and_text_separate') Gambar & Teks Terpisah
-                                                @else Gambar Saja @endif
-                                            </span>
-                                        @endif
-                                        <p class="max-w-xs truncate">{{ $msg->message ?: '[Gambar]' }}</p>
-                                        @if($msg->error_log)
-                                            <p class="text-[11px] text-red-500 mt-0.5">{{ $msg->error_log }}</p>
-                                        @endif
-                                    </td>
-                                    <td class="py-3 px-2 align-top">
-                                        @if($msg->status === 'sent')
-                                            <span class="px-2 py-0.5 text-xs font-semibold rounded bg-green-100 text-green-700">Terkirim</span>
-                                        @elseif($msg->status === 'pending')
-                                            <span class="px-2 py-0.5 text-xs font-semibold rounded bg-yellow-100 text-yellow-700">Antrean</span>
-                                        @else
-                                            <span class="px-2 py-0.5 text-xs font-semibold rounded bg-red-100 text-red-700">Gagal</span>
-                                        @endif
-                                    </td>
-                                </tr>
-                            @empty
-                                <tr>
-                                    <td colspan="3" class="py-6 text-center text-xs text-gray-400">Belum ada riwayat pesan.</td>
-                                </tr>
-                            @endforelse
-                        </tbody>
-                    </table>
-                </div>
+                <form id="outboxFilter" class="flex flex-wrap items-end gap-2 mb-4 text-xs">
+                    <label class="text-gray-700">Status
+                        <select name="status" class="block mt-1 rounded-lg border border-gray-300 px-2 py-1.5">
+                            <option value="">Semua</option>
+                            <option value="sent">Terkirim</option>
+                            <option value="failed">Gagal</option>
+                            <option value="pending">Antrean</option>
+                        </select>
+                    </label>
+                    <label class="text-gray-700">Dari Tanggal
+                        <input type="date" name="date_from" class="block mt-1 rounded-lg border border-gray-300 px-2 py-1.5">
+                    </label>
+                    <label class="text-gray-700">Sampai Tanggal
+                        <input type="date" name="date_to" class="block mt-1 rounded-lg border border-gray-300 px-2 py-1.5">
+                    </label>
+                    <button type="reset" class="px-3 py-1.5 font-semibold rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700">Reset</button>
+                </form>
+                <p id="outboxNotice" role="status" class="hidden mb-3 px-3 py-2 rounded-lg text-xs"></p>
+                <div id="outboxBody">@include('partials.outbox')</div>
             </div>
 
         </div>
@@ -388,6 +363,99 @@
                 previewEl.src = '';
             }
         }
+
+        // Riwayat & Antrean Pesan: filter, halaman, aksi, dan pembaruan otomatis
+        const outboxBody = document.getElementById('outboxBody');
+        const outboxFilter = document.getElementById('outboxFilter');
+        const outboxNotice = document.getElementById('outboxNotice');
+        const outboxLive = document.getElementById('outboxLive');
+        let outboxPage = 1;
+        let outboxRequest = 0;
+        let outboxHtml = '';
+
+        const outboxParams = () => new URLSearchParams(
+            [...new FormData(outboxFilter)].filter(([, value]) => value !== '')
+        );
+
+        async function loadOutbox() {
+            const requestId = ++outboxRequest;
+            const params = outboxParams();
+            params.set('page', outboxPage);
+
+            try {
+                const res = await fetch(`/outbox?${params}`, { headers: { 'Accept': 'text/html', 'X-Requested-With': 'XMLHttpRequest' } });
+                if (!res.ok || res.redirected) throw new Error(`HTTP ${res.status}`);
+                const html = await res.text();
+                if (requestId !== outboxRequest) return; // Sudah ada permintaan yang lebih baru
+                if (html !== outboxHtml) {
+                    outboxBody.innerHTML = html;
+                    outboxHtml = html;
+                }
+                outboxLive.textContent = 'Diperbarui otomatis';
+            } catch (error) {
+                if (requestId === outboxRequest) outboxLive.textContent = 'Gagal memperbarui, muat ulang halaman';
+            }
+        }
+
+        function showOutboxNotice(ok, message) {
+            outboxNotice.textContent = message;
+            outboxNotice.className = `mb-3 px-3 py-2 rounded-lg text-xs ${ok ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`;
+        }
+
+        async function runOutboxAction(btn) {
+            const { outboxAction, id, count, status } = btn.dataset;
+            const isFiltered = outboxParams().size > 0;
+            const actions = {
+                'retry': { method: 'POST', url: `/outbox/${id}/retry` },
+                'retry-failed': {
+                    method: 'POST', url: `/outbox/retry-failed?${outboxParams()}`,
+                    confirm: `Kirim ulang ${count} pesan gagal? Pesan dikirim bertahap dengan jeda acak.`
+                },
+                'delete': {
+                    method: 'DELETE', url: `/outbox/${id}`,
+                    confirm: ['sent', 'failed'].includes(status) ? 'Hapus pesan ini dari riwayat?' : 'Batalkan pengiriman pesan ini?'
+                },
+                'clear': {
+                    method: 'DELETE', url: `/outbox?${outboxParams()}`,
+                    confirm: `Hapus permanen ${isFiltered ? 'riwayat yang sesuai filter saat ini' : 'SEMUA riwayat pesan'}? Pesan yang masih antre tidak ikut dihapus.`
+                }
+            };
+            const action = actions[outboxAction];
+            if (action.confirm && !confirm(action.confirm)) return;
+
+            btn.disabled = true;
+            try {
+                const res = await fetch(action.url, {
+                    method: action.method,
+                    headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}' }
+                });
+                const data = await res.json();
+                showOutboxNotice(res.ok && data.status, data.message);
+            } catch (error) {
+                showOutboxNotice(false, 'Terjadi kesalahan koneksi ke server.');
+            }
+            btn.disabled = false;
+            loadOutbox();
+        }
+
+        outboxBody.addEventListener('click', (event) => {
+            const pageBtn = event.target.closest('[data-outbox-page]');
+            const actionBtn = event.target.closest('[data-outbox-action]');
+            if (pageBtn) {
+                outboxPage = Number(pageBtn.dataset.outboxPage);
+                loadOutbox();
+            } else if (actionBtn) {
+                runOutboxAction(actionBtn);
+            }
+        });
+
+        outboxFilter.addEventListener('submit', (event) => event.preventDefault());
+        outboxFilter.addEventListener('change', () => { outboxPage = 1; loadOutbox(); });
+        // Nilai form baru kosong setelah event reset selesai
+        outboxFilter.addEventListener('reset', () => setTimeout(() => { outboxPage = 1; loadOutbox(); }));
+
+        setInterval(() => { if (!document.hidden) loadOutbox(); }, 4000);
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) loadOutbox(); });
 
         // Script Koneksi QR Perangkat
         const btnAddDevice = document.getElementById('btnAddDevice');

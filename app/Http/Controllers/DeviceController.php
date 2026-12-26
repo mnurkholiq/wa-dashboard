@@ -21,11 +21,6 @@ class DeviceController extends Controller
     {
         $userId = Auth::id();
         $devices = Device::where('user_id', $userId)->orderBy('id', 'desc')->get();
-        $messages = OutboxMessage::with('device')
-            ->where('user_id', $userId)
-            ->orderBy('id', 'desc')
-            ->limit(15)
-            ->get();
         $groups = ContactGroup::withCount('contacts')
             ->where('user_id', $userId)
             ->orderBy('name')
@@ -35,7 +30,8 @@ class DeviceController extends Controller
             ->orderBy('id', 'desc')
             ->get();
 
-        return view('devices', compact('devices', 'messages', 'groups', 'totalContacts', 'templates'));
+        return view('devices', compact('devices', 'groups', 'totalContacts', 'templates')
+            + OutboxController::historyData($userId));
     }
 
     public function addDevice(Request $request)
