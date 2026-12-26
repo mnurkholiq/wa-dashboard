@@ -47,10 +47,12 @@ Route::middleware('auth')->group(function () {
     Route::post('/contacts', [ContactController::class, 'storeContact']);
     Route::post('/contacts/bulk', [ContactController::class, 'bulkAction']);
     Route::post('/contacts/import', [ContactController::class, 'import']);
+    Route::put('/contacts/{id}', [ContactController::class, 'updateContact']);
     Route::delete('/contacts/{id}', [ContactController::class, 'destroyContact']);
     // Di dalam Route::middleware('auth')->group(function () { ... });
     Route::get('/templates', [TemplateController::class, 'index']);
     Route::post('/templates', [TemplateController::class, 'store']);
+    Route::put('/templates/{id}', [TemplateController::class, 'update']);
     Route::delete('/templates/{id}', [TemplateController::class, 'destroy']);
     // Auto-Reply, Webhook & Kotak Masuk
     Route::get('/autoreplies', [AutoReplyController::class, 'index']);
