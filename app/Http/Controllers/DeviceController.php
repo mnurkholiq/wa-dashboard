@@ -328,6 +328,11 @@ class DeviceController extends Controller
             }
         }
 
+        // Satu nomor hanya menerima satu pesan per broadcast
+        $totalRecipients = count($recipients);
+        $recipients = collect($recipients)->unique('phone')->values()->all();
+        $duplicateCount = $totalRecipients - count($recipients);
+
         if (count($recipients) === 0) {
             return back()->with('error', 'Tidak ada kontak tujuan yang valid pada kelompok/daftar tersebut.');
         }
@@ -366,7 +371,12 @@ class DeviceController extends Controller
             $queuedCount++;
         }
 
-        return back()->with('success', "{$queuedCount} pesan berhasil masuk antrean broadcast dengan jeda acak {$request->min_delay}–{$request->max_delay} detik.");
+        $successMessage = "{$queuedCount} pesan berhasil masuk antrean broadcast dengan jeda acak {$request->min_delay}–{$request->max_delay} detik.";
+        if ($duplicateCount > 0) {
+            $successMessage .= " {$duplicateCount} nomor ganda dilewati.";
+        }
+
+        return back()->with('success', $successMessage);
     }
 
     private function resolveImagePath(Request $request, int $userId): ?string
