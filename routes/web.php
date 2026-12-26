@@ -6,6 +6,7 @@ use App\Http\Controllers\ContactController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DeviceController;
+use App\Http\Controllers\OutboxController;
 
 Route::get('/', function () {
     return redirect('/devices');
@@ -33,6 +34,12 @@ Route::middleware('auth')->group(function () {
     Route::delete('/device/{id}', [DeviceController::class, 'deleteDevice']);
     Route::post('/message/send', [DeviceController::class, 'sendMessage']);    
     Route::post('/message/broadcast', [DeviceController::class, 'broadcast']);
+    // Riwayat & Antrean Pesan
+    Route::get('/outbox', [OutboxController::class, 'index']);
+    Route::delete('/outbox', [OutboxController::class, 'clear']);
+    Route::post('/outbox/retry-failed', [OutboxController::class, 'retryFailed']);
+    Route::post('/outbox/{id}/retry', [OutboxController::class, 'retry']);
+    Route::delete('/outbox/{id}', [OutboxController::class, 'destroy']);
     // Database Kontak & Pengelompokan
     Route::get('/contacts', [ContactController::class, 'index']);
     Route::post('/contacts/groups', [ContactController::class, 'storeGroup']);
