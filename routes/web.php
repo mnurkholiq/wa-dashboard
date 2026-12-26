@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AutoReplyController;
 use App\Http\Controllers\TemplateController;
 use App\Http\Controllers\ContactController;
 use Illuminate\Support\Facades\Route;
@@ -44,4 +45,14 @@ Route::middleware('auth')->group(function () {
     Route::get('/templates', [TemplateController::class, 'index']);
     Route::post('/templates', [TemplateController::class, 'store']);
     Route::delete('/templates/{id}', [TemplateController::class, 'destroy']);
+    // Auto-Reply, Webhook & Kotak Masuk
+    Route::get('/autoreplies', [AutoReplyController::class, 'index']);
+    Route::post('/autoreplies', [AutoReplyController::class, 'store']);
+    Route::put('/autoreplies/{id}', [AutoReplyController::class, 'update']);
+    Route::post('/autoreplies/{id}/toggle', [AutoReplyController::class, 'toggle']);
+    Route::delete('/autoreplies/{id}', [AutoReplyController::class, 'destroy']);
+    Route::post('/webhook-url', [AutoReplyController::class, 'updateWebhook']);
+    Route::get('/inbox/latest', [AutoReplyController::class, 'inbox']);
+    Route::delete('/inbox/clear', [AutoReplyController::class, 'clearInbox']);
+    Route::post('/inbox/{id}/reply', [AutoReplyController::class, 'replyInbox']);
 });
