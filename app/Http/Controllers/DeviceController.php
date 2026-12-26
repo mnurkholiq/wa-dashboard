@@ -347,7 +347,7 @@ class DeviceController extends Controller
                     [$item['nama'], $item['no_member'], $item['nama_fr'], $item['alamat']],
                     $rawTemplateText
                 );
-                $finalMessage = $this->parseSpintax($personalized);
+                $finalMessage = self::parseSpintax($personalized);
             }
 
             $outbox = OutboxMessage::create([
@@ -396,7 +396,7 @@ class DeviceController extends Controller
         return null;
     }
 
-    private function parseSpintax(string $text): string
+    public static function parseSpintax(string $text): string
     {
         return preg_replace_callback('/\{([^{}]+)\}/', function ($matches) {
             $options = explode('|', $matches[1]);
