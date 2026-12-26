@@ -80,39 +80,28 @@ class ContactController extends Controller
 
     public function storeContact(Request $request)
     {
-        $request->validate([
-            'contact_group_id' => 'nullable|integer',
-            'member_no'        => 'nullable|string|max:50',
-            'name'             => 'required|string|max:150',
-            'fr_name'          => 'nullable|string|max:100',
-            'address'          => 'nullable|string',
-            'phone'            => 'required|string|max:25',
-        ]);
-
-        $userId  = Auth::id();
-        $groupId = null;
-
-        if ($request->filled('contact_group_id')) {
-            $group   = ContactGroup::where('user_id', $userId)->find($request->contact_group_id);
-            $groupId = $group?->id;
-        }
-
-        $phone = self::normalizePhone($request->phone);
-        if (strlen($phone) < 9) {
+        $data = $this->validateContact($request);
+        if ($data === null) {
             return back()->with('error', 'Nomor HP tidak valid.');
         }
 
-        Contact::create([
-            'user_id'          => $userId,
-            'contact_group_id' => $groupId,
-            'member_no'        => $request->member_no,
-            'name'             => $request->name,
-            'fr_name'          => $request->fr_name,
-            'address'          => $request->address,
-            'phone'            => $phone,
-        ]);
+        Contact::create($data + ['user_id' => Auth::id()]);
 
         return back()->with('success', 'Kontak baru berhasil disimpan.');
+    }
+
+    public function updateContact(Request $request, $id)
+    {
+        $contact = Contact::where('user_id', Auth::id())->findOrFail($id);
+
+        $data = $this->validateContact($request);
+        if ($data === null) {
+            return back()->with('error', 'Nomor HP tidak valid.');
+        }
+
+        $contact->update($data);
+
+        return back()->with('success', 'Kontak berhasil diperbarui.');
     }
 
     public function bulkAction(Request $request)
@@ -252,6 +241,39 @@ class ContactController extends Controller
         $contact->delete();
 
         return back()->with('success', 'Kontak berhasil dihapus.');
+    }
+
+    // Mengembalikan data siap simpan, atau null jika nomor HP tidak valid
+    private function validateContact(Request $request): ?array
+    {
+        $request->validate([
+            'contact_group_id' => 'nullable|integer',
+            'member_no'        => 'nullable|string|max:50',
+            'name'             => 'required|string|max:150',
+            'fr_name'          => 'nullable|string|max:100',
+            'address'          => 'nullable|string',
+            'phone'            => 'required|string|max:25',
+        ]);
+
+        $phone = self::normalizePhone($request->phone);
+        if (strlen($phone) < 9) {
+            return null;
+        }
+
+        $groupId = null;
+        if ($request->filled('contact_group_id')) {
+            $group   = ContactGroup::where('user_id', Auth::id())->find($request->contact_group_id);
+            $groupId = $group?->id;
+        }
+
+        return [
+            'contact_group_id' => $groupId,
+            'member_no'        => $request->member_no,
+            'name'             => $request->name,
+            'fr_name'          => $request->fr_name,
+            'address'          => $request->address,
+            'phone'            => $phone,
+        ];
     }
 
     private function findColumnIndex(array $headers, array $candidates): ?int
