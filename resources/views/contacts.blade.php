@@ -33,6 +33,9 @@
         @if(session('error'))
             <div class="bg-red-100 border border-red-400 text-red-800 px-4 py-3 rounded-lg text-sm">{{ session('error') }}</div>
         @endif
+        @if($errors->any())
+            <div class="bg-red-100 border border-red-400 text-red-800 px-4 py-3 rounded-lg text-sm">{{ $errors->first() }}</div>
+        @endif
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
 
@@ -214,6 +217,7 @@
                                                 @endif
                                             </td>
                                             <td class="py-2.5 px-2 text-right">
+                                                <button type="button" data-edit-contact="{{ json_encode($c->only(['id', 'member_no', 'name', 'phone', 'fr_name', 'address', 'contact_group_id'])) }}" class="text-blue-600 hover:underline mr-2">Edit</button>
                                                 <button type="button" onclick="deleteSingleContact({{ $c->id }})" class="text-red-600 hover:underline">Hapus</button>
                                             </td>
                                         </tr>
@@ -236,6 +240,44 @@
         </div>
     </div>
 
+    <!-- Modal Edit Kontak -->
+    <div id="editContactModal" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-xl shadow-lg p-6 w-full max-w-md max-h-full overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="editContactTitle">
+            <h3 id="editContactTitle" class="text-base font-bold text-gray-800 mb-3">Edit Kontak</h3>
+            <form id="editContactForm" method="POST" class="space-y-3">
+                @csrf
+                @method('PUT')
+                <label class="block text-xs font-medium text-gray-700">Nama Lengkap *
+                    <input type="text" name="name" required maxlength="150" class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm">
+                </label>
+                <label class="block text-xs font-medium text-gray-700">No HP *
+                    <input type="text" name="phone" required maxlength="25" class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm">
+                </label>
+                <label class="block text-xs font-medium text-gray-700">No Member
+                    <input type="text" name="member_no" maxlength="50" class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm">
+                </label>
+                <label class="block text-xs font-medium text-gray-700">Nama FR / Kategori
+                    <input type="text" name="fr_name" maxlength="100" class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm">
+                </label>
+                <label class="block text-xs font-medium text-gray-700">Alamat Pengambilan
+                    <input type="text" name="address"  class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm">
+                </label>
+                <label class="block text-xs font-medium text-gray-700">Kelompok
+                    <select name="contact_group_id" class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm">
+                        <option value="">-- Tanpa Kelompok --</option>
+                        @foreach($groups as $grp)
+                            <option value="{{ $grp->id }}">{{ $grp->name }}</option>
+                        @endforeach
+                    </select>
+                </label>
+                <div class="flex justify-end gap-2 pt-1">
+                    <button type="button" id="editContactCancel" class="px-4 py-2 text-xs font-semibold rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700">Batal</button>
+                    <button type="submit" class="px-4 py-2 text-xs font-semibold rounded-lg bg-blue-600 hover:bg-blue-700 text-white">Simpan Perubahan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <form id="singleDeleteForm" method="POST" class="hidden">
         @csrf
         @method('DELETE')
@@ -248,6 +290,25 @@
             form.action = '/contacts/' + id;
             form.submit();
         }
+
+        // Modal edit kontak
+        const editModal = document.getElementById('editContactModal');
+        const editForm = document.getElementById('editContactForm');
+        const closeEdit = () => editModal.classList.add('hidden');
+
+        document.querySelectorAll('[data-edit-contact]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const contact = JSON.parse(btn.dataset.editContact);
+                editForm.action = '/contacts/' + contact.id;
+                ['name', 'phone', 'member_no', 'fr_name', 'address', 'contact_group_id'].forEach((field) => {
+                    editForm.elements[field].value = contact[field] ?? '';
+                });
+                editModal.classList.remove('hidden');
+                editForm.elements.name.focus();
+            });
+        });
+        document.getElementById('editContactCancel').addEventListener('click', closeEdit);
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeEdit(); });
     </script>
 </body>
 </html>

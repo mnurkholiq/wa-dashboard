@@ -32,14 +32,18 @@
         @if(session('error'))
             <div class="bg-red-100 border border-red-400 text-red-800 px-4 py-3 rounded-lg text-sm">{{ session('error') }}</div>
         @endif
+        @if($errors->any())
+            <div class="bg-red-100 border border-red-400 text-red-800 px-4 py-3 rounded-lg text-sm">{{ $errors->first() }}</div>
+        @endif
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <!-- Form Tambah Template -->
             <div class="lg:col-span-5">
                 <div class="bg-white rounded-xl shadow-sm p-6 border border-gray-100">
-                    <h2 class="text-base font-bold text-gray-800 mb-3">Buat Template Pesan Baru</h2>
-                    <form action="/templates" method="POST" enctype="multipart/form-data" class="space-y-3">
+                    <h2 id="templateFormTitle" class="text-base font-bold text-gray-800 mb-3">Buat Template Pesan Baru</h2>
+                    <form id="templateForm" action="/templates" method="POST" enctype="multipart/form-data" class="space-y-3">
                         @csrf
+                        <input type="hidden" name="_method" id="templateMethod" value="POST">
                         <div>
                             <label class="block text-xs font-medium text-gray-700 mb-1">Judul Template *</label>
                             <input type="text" name="title" required placeholder="mis: Campaign Surga Desa"
@@ -60,6 +64,10 @@
                             <label class="block text-xs font-medium text-gray-700 mb-1">Unggah Gambar Flyer / Foto (.jpg, .png)</label>
                             <input type="file" name="image" accept="image/*"
                                 class="w-full text-xs text-gray-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-green-50 file:text-green-700">
+                            <div id="templateCurrentImage" class="hidden mt-2">
+                                <p class="text-[11px] text-gray-500 mb-1">Gambar saat ini (tetap dipakai jika tidak mengunggah gambar baru)</p>
+                                <img src="" alt="Gambar template saat ini" class="w-24 h-24 object-cover rounded-lg border">
+                            </div>
                         </div>
 
                         <div>
@@ -68,9 +76,12 @@
                                 class="w-full rounded-lg border border-gray-300 px-3 py-2 text-xs font-mono"></textarea>
                         </div>
 
-                        <button type="submit" class="w-full bg-green-600 hover:bg-green-700 text-white font-semibold py-2.5 px-4 rounded-lg text-xs transition">
-                            Simpan Template ke Database
-                        </button>
+                        <div class="flex gap-2">
+                            <button type="submit" id="templateSubmit" class="flex-1 bg-green-600 hover:bg-green-700 text-white font-semibold py-2.5 px-4 rounded-lg text-xs transition">
+                                Simpan Template ke Database
+                            </button>
+                            <button type="button" id="templateCancel" class="hidden px-4 py-2.5 rounded-lg text-xs font-semibold bg-gray-100 hover:bg-gray-200 text-gray-700">Batal</button>
+                        </div>
                     </form>
                 </div>
             </div>
@@ -84,11 +95,14 @@
                             <div class="p-4 rounded-xl border border-gray-200 bg-gray-50/50 space-y-2">
                                 <div class="flex items-center justify-between">
                                     <span class="font-bold text-sm text-gray-800">{{ $tpl->title }}</span>
-                                    <form action="/templates/{{ $tpl->id }}" method="POST" onsubmit="return confirm('Hapus template ini?');">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="text-xs text-red-500 hover:underline">Hapus</button>
-                                    </form>
+                                    <div class="flex items-center gap-3 shrink-0">
+                                        <button type="button" data-edit-template="{{ json_encode($tpl->only(['id', 'title', 'send_mode', 'message']) + ['image_url' => $tpl->image_path ? asset($tpl->image_path) : null]) }}" class="text-xs text-blue-600 hover:underline">Edit</button>
+                                        <form action="/templates/{{ $tpl->id }}" method="POST" onsubmit="return confirm('Hapus template ini?');">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="text-xs text-red-500 hover:underline">Hapus</button>
+                                        </form>
+                                    </div>
                                 </div>
                                 <div class="flex items-center gap-2">
                                     <span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-blue-100 text-blue-800">
@@ -117,6 +131,35 @@
             const mode = document.getElementById('templateSendMode').value;
             document.getElementById('templateMediaBox').classList.toggle('hidden', mode === 'text_only');
         }
+
+        // Form template: mode buat (tpl = null) dan mode edit
+        const templateForm = document.getElementById('templateForm');
+
+        function setTemplateForm(tpl) {
+            templateForm.reset();
+            templateForm.action = tpl ? '/templates/' + tpl.id : '/templates';
+            document.getElementById('templateMethod').value = tpl ? 'PUT' : 'POST';
+            document.getElementById('templateFormTitle').textContent = tpl ? 'Edit Template Pesan' : 'Buat Template Pesan Baru';
+            document.getElementById('templateSubmit').textContent = tpl ? 'Simpan Perubahan' : 'Simpan Template ke Database';
+            document.getElementById('templateCancel').classList.toggle('hidden', !tpl);
+
+            templateForm.elements.title.value = tpl?.title ?? '';
+            templateForm.elements.send_mode.value = tpl?.send_mode ?? 'text_only';
+            templateForm.elements.message.value = tpl?.message ?? '';
+
+            const currentImage = document.getElementById('templateCurrentImage');
+            currentImage.classList.toggle('hidden', !tpl?.image_url);
+            currentImage.querySelector('img').src = tpl?.image_url ?? '';
+            toggleTemplateMedia();
+        }
+
+        document.querySelectorAll('[data-edit-template]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                setTemplateForm(JSON.parse(btn.dataset.editTemplate));
+                templateForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            });
+        });
+        document.getElementById('templateCancel').addEventListener('click', () => setTemplateForm(null));
     </script>
 </body>
 </html>
