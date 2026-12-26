@@ -15,6 +15,7 @@ class User extends Authenticatable
         'email',
         'password',
         'api_key',
+        'webhook_url',
     ];
 
     protected $hidden = [
