@@ -7,6 +7,7 @@ use App\Models\ContactGroup;
 use App\Services\SpreadsheetReader;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class ContactController extends Controller
 {
@@ -22,7 +23,15 @@ class ContactController extends Controller
         $totalAllContacts = Contact::where('user_id', $userId)->count();
         $totalUngrouped   = Contact::where('user_id', $userId)->whereNull('contact_group_id')->count();
 
+        // Jumlah kontak berlebih, yaitu kontak yang nomornya sudah dipakai kontak lain
+        $duplicateCount = $totalAllContacts
+            - Contact::where('user_id', $userId)->distinct()->count('phone');
+
         $query = Contact::with('group')->where('user_id', $userId);
+
+        if ($request->boolean('duplicates')) {
+            $query->whereIn('phone', $this->duplicatePhones($userId))->orderBy('phone');
+        }
 
         if ($request->filled('group_id')) {
             if ($request->group_id === 'none') {
@@ -45,7 +54,7 @@ class ContactController extends Controller
 
         $contacts = $query->orderBy('id', 'desc')->paginate(25)->withQueryString();
 
-        return view('contacts', compact('groups', 'contacts', 'totalAllContacts', 'totalUngrouped'));
+        return view('contacts', compact('groups', 'contacts', 'totalAllContacts', 'totalUngrouped', 'duplicateCount'));
     }
 
     public function storeGroup(Request $request)
@@ -85,6 +94,10 @@ class ContactController extends Controller
             return back()->with('error', 'Nomor HP tidak valid.');
         }
 
+        if ($existing = $this->findByPhone($data['phone'])) {
+            return back()->with('error', "Nomor +{$data['phone']} sudah terdaftar atas nama {$existing->name}.");
+        }
+
         Contact::create($data + ['user_id' => Auth::id()]);
 
         return back()->with('success', 'Kontak baru berhasil disimpan.');
@@ -97,6 +110,10 @@ class ContactController extends Controller
         $data = $this->validateContact($request);
         if ($data === null) {
             return back()->with('error', 'Nomor HP tidak valid.');
+        }
+
+        if ($existing = $this->findByPhone($data['phone'], $contact->id)) {
+            return back()->with('error', "Nomor +{$data['phone']} sudah terdaftar atas nama {$existing->name}.");
         }
 
         $contact->update($data);
@@ -184,7 +201,13 @@ class ContactController extends Controller
 
         $groupByFr  = $request->boolean('group_by_fr');
         $groupCache = [];
-        $imported   = 0;
+        $created    = 0;
+        $updated    = 0;
+        $repeated   = 0;
+        $seenPhones = [];
+
+        // Kontak lama per nomor HP. Jika nomornya sudah ganda, kontak tertua yang dipakai.
+        $existingContacts = Contact::where('user_id', $userId)->orderBy('id', 'desc')->get()->keyBy('phone');
 
         // Mulai baca data dari baris tepat di bawah header
         for ($i = $headerRowIndex + 1; $i < count($rows); $i++) {
@@ -196,6 +219,13 @@ class ContactController extends Controller
             if (strlen($phone) < 9) {
                 continue;
             }
+
+            // Nomor yang muncul lagi di file yang sama: baris pertama yang dipakai
+            if (isset($seenPhones[$phone])) {
+                $repeated++;
+                continue;
+            }
+            $seenPhones[$phone] = true;
 
             $name = ($idxName !== null && !empty(trim((string) ($row[$idxName] ?? ''))))
                 ? trim((string) $row[$idxName])
@@ -219,20 +249,67 @@ class ContactController extends Controller
                 $assignedGroupId = $groupCache[$key];
             }
 
-            Contact::create([
-                'user_id'          => $userId,
+            $data = [
                 'contact_group_id' => $assignedGroupId,
                 'member_no'        => $memberNo ?: null,
                 'name'             => $name,
                 'fr_name'          => $frName ?: null,
                 'address'          => $address ?: null,
-                'phone'            => $phone,
-            ]);
+            ];
 
-            $imported++;
+            if ($existing = $existingContacts->get($phone)) {
+                // Kolom yang kosong di file tidak menghapus data lama
+                if ($name === 'Tanpa Nama') {
+                    unset($data['name']);
+                }
+                $existing->update(array_filter($data, fn ($value) => $value !== null));
+                $updated++;
+                continue;
+            }
+
+            Contact::create($data + ['user_id' => $userId, 'phone' => $phone]);
+            $created++;
         }
 
-        return back()->with('success', "{$imported} kontak berhasil diimpor ke database.");
+        $message = "Impor selesai: {$created} kontak baru, {$updated} kontak lama diperbarui.";
+        if ($repeated > 0) {
+            $message .= " {$repeated} baris dilewati karena nomornya berulang di dalam file.";
+        }
+
+        return back()->with('success', $message);
+    }
+
+    // Gabungkan kontak bernomor sama: kontak tertua dipertahankan, kolom kosongnya diisi dari duplikatnya
+    public function mergeDuplicates()
+    {
+        $userId = Auth::id();
+
+        $removed = DB::transaction(function () use ($userId) {
+            $removed = 0;
+            $groups = Contact::where('user_id', $userId)
+                ->whereIn('phone', $this->duplicatePhones($userId))
+                ->orderBy('id')
+                ->get()
+                ->groupBy('phone');
+
+            foreach ($groups as $contacts) {
+                $keep = $contacts->shift();
+
+                foreach (['contact_group_id', 'member_no', 'fr_name', 'address'] as $field) {
+                    $keep->$field = $keep->$field ?: $contacts->pluck($field)->filter()->first();
+                }
+                if ($keep->name === 'Tanpa Nama') {
+                    $keep->name = $contacts->pluck('name')->first(fn ($name) => $name !== 'Tanpa Nama', $keep->name);
+                }
+                $keep->save();
+
+                $removed += Contact::whereIn('id', $contacts->pluck('id'))->delete();
+            }
+
+            return $removed;
+        });
+
+        return redirect('/contacts')->with('success', "{$removed} kontak ganda berhasil digabungkan.");
     }
 
     public function destroyContact($id)
@@ -241,6 +318,22 @@ class ContactController extends Controller
         $contact->delete();
 
         return back()->with('success', 'Kontak berhasil dihapus.');
+    }
+
+    private function findByPhone(string $phone, ?int $exceptId = null): ?Contact
+    {
+        return Contact::where('user_id', Auth::id())
+            ->where('phone', $phone)
+            ->when($exceptId, fn ($q) => $q->where('id', '!=', $exceptId))
+            ->first();
+    }
+
+    private function duplicatePhones(int $userId)
+    {
+        return Contact::where('user_id', $userId)
+            ->groupBy('phone')
+            ->havingRaw('COUNT(*) > 1')
+            ->pluck('phone');
     }
 
     // Mengembalikan data siap simpan, atau null jika nomor HP tidak valid

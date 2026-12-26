@@ -160,6 +160,17 @@
                         </form>
                     </div>
 
+                    @if($duplicateCount > 0)
+                        <div class="mb-3 p-3 bg-yellow-50 border border-yellow-200 rounded-lg flex flex-wrap items-center gap-3 text-xs text-yellow-800">
+                            <span class="flex-1">Ada {{ $duplicateCount }} kontak ganda dengan nomor WhatsApp yang sama.</span>
+                            <a href="/contacts?duplicates=1" class="font-semibold hover:underline">Lihat</a>
+                            <form action="/contacts/merge-duplicates" method="POST" onsubmit="return confirm('Gabungkan kontak bernomor sama? Kontak tertua dipertahankan beserta kelompoknya, data kosongnya dilengkapi, lalu duplikatnya dihapus permanen.');">
+                                @csrf
+                                <button type="submit" class="px-3 py-1.5 bg-yellow-600 hover:bg-yellow-700 text-white rounded-md font-semibold">Gabungkan</button>
+                            </form>
+                        </div>
+                    @endif
+
                     <form action="/contacts/bulk" method="POST">
                         @csrf
                         <!-- Toolbar Pilih Kontak ke Kelompok -->

@@ -46,6 +46,7 @@ Route::middleware('auth')->group(function () {
     Route::delete('/contacts/groups/{id}', [ContactController::class, 'destroyGroup']);
     Route::post('/contacts', [ContactController::class, 'storeContact']);
     Route::post('/contacts/bulk', [ContactController::class, 'bulkAction']);
+    Route::post('/contacts/merge-duplicates', [ContactController::class, 'mergeDuplicates']);
     Route::post('/contacts/import', [ContactController::class, 'import']);
     Route::put('/contacts/{id}', [ContactController::class, 'updateContact']);
     Route::delete('/contacts/{id}', [ContactController::class, 'destroyContact']);
