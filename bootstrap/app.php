@@ -14,6 +14,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
+        // Cloudflare Tunnel meneruskan request dari 127.0.0.1 agar URL https terbaca benar
+        $middleware->trustProxies(at: ['127.0.0.1']);
+
         $middleware->alias([
             'api.key' => ApiKeyMiddleware::class,
             'local.only' => LocalOnlyMiddleware::class,
