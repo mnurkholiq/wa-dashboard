@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Device;
 use App\Models\User;
 use Closure;
 use Illuminate\Http\Request;
@@ -20,7 +21,9 @@ class ApiKeyMiddleware
             ], 401);
         }
 
-        $user = User::where('api_key', $apiKey)->first();
+        // Key perangkat hanya berlaku untuk satu nomor, key akun untuk semua perangkat miliknya
+        $device = Device::with('user')->where('api_key', $apiKey)->first();
+        $user = $device ? $device->user : User::where('api_key', $apiKey)->first();
 
         if (!$user) {
             return response()->json([
@@ -38,6 +41,7 @@ class ApiKeyMiddleware
 
         // Simpan data user yang terautentikasi ke dalam request tanpa memakai session
         $request->attributes->set('auth_user', $user);
+        $request->attributes->set('auth_device', $device);
 
         return $next($request);
     }

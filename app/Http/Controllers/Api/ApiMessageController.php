@@ -16,6 +16,7 @@ class ApiMessageController extends Controller
     public function send(Request $request)
     {
         $user = $request->attributes->get('auth_user');
+        $keyDevice = $request->attributes->get('auth_device');
 
         // 1. Validasi payload JSON
         $validator = Validator::make($request->all(), [
@@ -36,6 +37,10 @@ class ApiMessageController extends Controller
         $deviceQuery = Device::where('user_id', $user->id)
             ->where('status', 'connected');
 
+        if ($keyDevice) {
+            $deviceQuery->whereKey($keyDevice->id);
+        }
+
         if ($request->filled('session_name')) {
             $deviceQuery->where('session_name', $request->session_name);
         }
@@ -45,7 +50,9 @@ class ApiMessageController extends Controller
         if (!$device) {
             return response()->json([
                 'status'  => false,
-                'message' => 'Tidak ada perangkat WhatsApp yang terhubung pada akun Anda.'
+                'message' => $keyDevice
+                    ? 'Perangkat pemilik API key ini tidak terhubung, atau session_name tidak cocok.'
+                    : 'Tidak ada perangkat WhatsApp yang terhubung pada akun Anda.'
             ], 404);
         }
 
