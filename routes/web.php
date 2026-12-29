@@ -32,6 +32,7 @@ Route::middleware(['auth', 'account.active'])->group(function () {
     Route::get('/device/status/{sessionName}', [DeviceController::class, 'checkStatus']);
     Route::post('/device/{id}/disconnect', [DeviceController::class, 'disconnectDevice']);
     Route::post('/device/{id}/reconnect', [DeviceController::class, 'reconnectDevice']);
+    Route::post('/device/{id}/api-key', [DeviceController::class, 'regenerateApiKey']);
     Route::delete('/device/{id}', [DeviceController::class, 'deleteDevice']);
     Route::post('/message/send', [DeviceController::class, 'sendMessage']);    
     Route::post('/message/broadcast', [DeviceController::class, 'broadcast']);

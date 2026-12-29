@@ -76,6 +76,8 @@
                             </p>
                         </div>
 
+                        @include('partials.device-api-key')
+
                         <div class="pt-3 border-t border-gray-200/80 flex flex-wrap items-center gap-2">
                             @if($device->status === 'connected')
                                 <form action="/device/{{ $device->id }}/disconnect" method="POST" onsubmit="return confirm('Putuskan koneksi WhatsApp pada sesi ini?');" class="flex-1">
@@ -103,6 +105,8 @@
                     <p class="text-sm text-gray-400 col-span-full">Belum ada perangkat terdaftar.</p>
                 @endforelse
             </div>
+
+            @include('partials.api-guide')
         </div>
 
         <!-- Bagian 2: Form Kirim Pesan & Riwayat -->
@@ -310,6 +314,29 @@
     <script>
         const savedTemplates = @json($templates);
         const assetBaseUrl = "{{ asset('') }}";
+
+        document.addEventListener('click', async (event) => {
+            const button = event.target.closest('[data-toggle-key], [data-copy-key]');
+            if (!button) return;
+
+            const input = button.parentElement.querySelector('[data-api-key]');
+            if (button.matches('[data-toggle-key]')) {
+                const show = input.type === 'password';
+                input.type = show ? 'text' : 'password';
+                button.textContent = show ? 'Tutup' : 'Lihat';
+                return;
+            }
+
+            try {
+                await navigator.clipboard.writeText(input.value);
+                button.textContent = 'Tersalin';
+                setTimeout(() => button.textContent = 'Salin', 1500);
+            } catch (error) {
+                // Browser menolak akses clipboard, jadi key ditampilkan agar bisa disalin manual
+                input.type = 'text';
+                input.select();
+            }
+        });
 
         function switchMessageTab(tab) {
             const isSingle = tab === 'single';

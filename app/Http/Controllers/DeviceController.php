@@ -21,6 +21,9 @@ class DeviceController extends Controller
     {
         $userId = Auth::id();
         $devices = Device::where('user_id', $userId)->orderBy('id', 'desc')->get();
+        // Perangkat yang dibuat sebelum fitur API key per perangkat
+        $devices->whereNull('api_key')->each(fn (Device $device) => $device->update(['api_key' => Device::newApiKey()]));
+
         $groups = ContactGroup::withCount('contacts')
             ->where('user_id', $userId)
             ->orderBy('name')
@@ -111,6 +114,14 @@ class DeviceController extends Controller
         ]);
 
         return back()->with('success', "Perangkat {$device->session_name} berhasil diputuskan.");
+    }
+
+    public function regenerateApiKey($id)
+    {
+        $device = Device::where('user_id', Auth::id())->findOrFail($id);
+        $device->update(['api_key' => Device::newApiKey()]);
+
+        return back()->with('success', "API key perangkat {$device->session_name} sudah diganti. Perbarui key di aplikasi yang memakainya.");
     }
 
     public function reconnectDevice($id)
