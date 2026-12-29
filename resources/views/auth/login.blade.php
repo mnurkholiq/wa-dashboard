@@ -14,6 +14,12 @@
             <p class="text-sm text-gray-500 mt-1">Masuk untuk mengelola perangkat dan API Anda</p>
         </div>
 
+        @if(session('success'))
+            <div class="mb-4 bg-green-50 border border-green-300 text-green-700 px-4 py-3 rounded-lg text-sm">
+                {{ session('success') }}
+            </div>
+        @endif
+
         @if($errors->any())
             <div class="mb-4 bg-red-50 border border-red-300 text-red-700 px-4 py-3 rounded-lg text-sm">
                 {{ $errors->first() }}

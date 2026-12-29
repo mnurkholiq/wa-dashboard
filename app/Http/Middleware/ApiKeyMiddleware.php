@@ -29,6 +29,13 @@ class ApiKeyMiddleware
             ], 401);
         }
 
+        if (!$user->isActive()) {
+            return response()->json([
+                'status' => false,
+                'message' => $user->inactiveMessage()
+            ], 403);
+        }
+
         // Simpan data user yang terautentikasi ke dalam request tanpa memakai session
         $request->attributes->set('auth_user', $user);
 

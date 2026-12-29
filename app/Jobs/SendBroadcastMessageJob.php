@@ -36,6 +36,14 @@ class SendBroadcastMessageJob implements ShouldQueue
             return;
         }
 
+        if (!$device->user?->isActive()) {
+            $outbox->update([
+                'status'    => 'failed',
+                'error_log' => 'Akun pemilik perangkat tidak aktif.'
+            ]);
+            return;
+        }
+
         $absoluteImagePath = $outbox->image_path
             ? public_path($outbox->image_path)
             : null;

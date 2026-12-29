@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DeviceController;
 use App\Http\Controllers\OutboxController;
+use App\Http\Controllers\UserController;
 
 Route::get('/', function () {
     return redirect('/devices');
@@ -21,7 +22,7 @@ Route::middleware('guest')->group(function () {
 });
 
 // Rute Terproteksi (Wajib Login)
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', 'account.active'])->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
     Route::post('/api-key/regenerate', [AuthController::class, 'regenerateApiKey']);
 
@@ -65,4 +66,11 @@ Route::middleware('auth')->group(function () {
     Route::get('/inbox/latest', [AutoReplyController::class, 'inbox']);
     Route::delete('/inbox/clear', [AutoReplyController::class, 'clearInbox']);
     Route::post('/inbox/{id}/reply', [AutoReplyController::class, 'replyInbox']);
+    // Kelola Pengguna (khusus admin)
+    Route::middleware('admin')->group(function () {
+        Route::get('/users', [UserController::class, 'index']);
+        Route::post('/users/{id}/status', [UserController::class, 'updateStatus']);
+        Route::post('/users/{id}/role', [UserController::class, 'updateRole']);
+        Route::delete('/users/{id}', [UserController::class, 'reject']);
+    });
 });

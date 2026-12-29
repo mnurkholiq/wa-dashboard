@@ -23,6 +23,13 @@ class AuthController extends Controller
         ]);
 
         if (Auth::attempt($credentials, $request->boolean('remember'))) {
+            /** @var User $user */
+            $user = Auth::user();
+            if (!$user->isActive()) {
+                Auth::logout();
+                return back()->withErrors(['email' => $user->inactiveMessage()])->onlyInput('email');
+            }
+
             $request->session()->regenerate();
             return redirect()->intended('/devices');
         }
@@ -41,21 +48,19 @@ class AuthController extends Controller
     {
         $data = $request->validate([
             'name'     => 'required|string|max:100',
-            'email'    => 'required|email|max:150|unique:users,email',
+            'email'    => 'required|email|max:100|unique:users,email',
             'password' => 'required|string|min:6|confirmed',
         ]);
 
-        $user = User::create([
+        // Status awal 'pending' berasal dari nilai default kolom users.status
+        User::create([
             'name'     => $data['name'],
             'email'    => $data['email'],
             'password' => Hash::make($data['password']),
             'api_key'  => 'wa_live_' . Str::random(32),
         ]);
 
-        Auth::login($user);
-        $request->session()->regenerate();
-
-        return redirect('/devices')->with('success', 'Akun berhasil dibuat!');
+        return redirect('/login')->with('success', 'Pendaftaran berhasil. Anda bisa masuk setelah disetujui admin.');
     }
 
     public function logout(Request $request)

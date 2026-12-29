@@ -7,7 +7,6 @@ use App\Http\Controllers\DeviceController;
 use App\Models\AutoReply;
 use App\Models\Device;
 use App\Models\InboxMessage;
-use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
@@ -39,6 +38,10 @@ class WebhookController extends Controller
         $device = Device::where('session_name', $data['sessionName'])->first();
         if (!$device) {
             return response()->json(['status' => false, 'message' => 'Perangkat tidak ditemukan.'], 404);
+        }
+
+        if (!$device->user?->isActive()) {
+            return response()->json(['status' => false, 'message' => 'Akun pemilik perangkat tidak aktif.'], 403);
         }
 
         $receivedAt = isset($data['timestamp'])
@@ -125,8 +128,8 @@ class WebhookController extends Controller
 
     private function forwardToWebhook(Device $device, InboxMessage $inbox): void
     {
-        $user = User::find($device->user_id);
-        if (!$user || empty($user->webhook_url)) {
+        $user = $device->user;
+        if (empty($user->webhook_url)) {
             return;
         }
 

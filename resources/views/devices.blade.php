@@ -17,6 +17,7 @@
                 <a href="/contacts" class="px-4 py-2 text-sm font-semibold rounded-lg text-gray-600 hover:bg-gray-100 transition">Database Kontak</a>
                 <a href="/templates" class="px-4 py-2 text-sm font-semibold rounded-lg text-gray-600 hover:bg-gray-100 transition">Database Pesan</a>
 <a href="/autoreplies" class="px-4 py-2 text-sm font-semibold rounded-lg text-gray-600 hover:bg-gray-100 transition">Auto-Reply & Inbox</a>
+                @include('partials.admin-nav')
             </div>
             <div class="flex items-center gap-3">
                 <div class="text-right">

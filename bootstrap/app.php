@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Middleware\ActiveAccountMiddleware;
+use App\Http\Middleware\AdminMiddleware;
 use App\Http\Middleware\ApiKeyMiddleware;
 use App\Http\Middleware\LocalOnlyMiddleware;
 use Illuminate\Foundation\Application;
@@ -18,6 +20,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trustProxies(at: ['127.0.0.1']);
 
         $middleware->alias([
+            'account.active' => ActiveAccountMiddleware::class,
+            'admin' => AdminMiddleware::class,
             'api.key' => ApiKeyMiddleware::class,
             'local.only' => LocalOnlyMiddleware::class,
         ]);
