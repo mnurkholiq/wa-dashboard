@@ -22,7 +22,10 @@
                 @include('partials.admin-nav')
             </div>
             <div class="flex items-center gap-3">
-                <span class="text-xs font-medium text-gray-600">{{ Auth::user()->name }}</span>
+                <div class="md:text-right">
+                    <p class="text-xs font-medium text-gray-600">{{ Auth::user()->name }}</p>
+                    <a href="/password" class="text-[11px] font-semibold text-green-700 hover:underline whitespace-nowrap">Ganti Password</a>
+                </div>
                 <form action="/logout" method="POST">
                     @csrf
                     <button type="submit" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700">Keluar</button>
@@ -38,6 +41,30 @@
         @endif
         @if($errors->any())
             <div class="bg-red-100 border border-red-400 text-red-800 px-4 py-3 rounded-lg text-sm">{{ $errors->first() }}</div>
+        @endif
+
+        @if(session('newPassword'))
+            <div class="bg-green-50 border border-green-400 text-green-900 px-4 py-4 rounded-lg text-sm">
+                <p class="font-semibold">Password baru untuk {{ session('newPassword.name') }} ({{ session('newPassword.email') }})</p>
+                <div class="flex flex-wrap items-center gap-2 mt-2">
+                    <code id="newPassword" class="px-3 py-2 rounded-lg bg-white border border-green-300 text-base font-mono select-all">{{ Crypt::decryptString(session('newPassword.password')) }}</code>
+                    <button type="button" id="copyPassword" class="px-3 py-2 text-xs font-semibold rounded-lg bg-green-600 hover:bg-green-700 text-white">Salin</button>
+                </div>
+                <p class="mt-2 text-xs">Salin sekarang, karena password ini hanya ditampilkan sekali. Minta pengguna menggantinya lewat tautan Ganti Password di samping tombol Keluar.</p>
+            </div>
+            <script>
+                document.getElementById('copyPassword').addEventListener('click', async (event) => {
+                    const button = event.currentTarget;
+                    const code = document.getElementById('newPassword');
+                    try {
+                        await navigator.clipboard.writeText(code.textContent);
+                        button.textContent = 'Tersalin';
+                    } catch (error) {
+                        window.getSelection().selectAllChildren(code);
+                        button.textContent = 'Tekan Ctrl+C';
+                    }
+                });
+            </script>
         @endif
 
         <div class="bg-white rounded-xl shadow-sm p-6 border border-gray-100">
@@ -83,6 +110,10 @@
                                                     @csrf
                                                     <input type="hidden" name="role" value="{{ $user->isAdmin() ? 'user' : 'admin' }}">
                                                     <button type="submit" onclick="return confirm('{{ $user->isAdmin() ? 'Cabut peran admin akun ini?' : 'Jadikan akun ini admin? Admin bisa menyetujui dan memblokir pengguna lain.' }}')" class="text-xs font-semibold text-blue-600 hover:underline">{{ $user->isAdmin() ? 'Cabut Admin' : 'Jadikan Admin' }}</button>
+                                                </form>
+                                                <form action="/users/{{ $user->id }}/reset-password" method="POST">
+                                                    @csrf
+                                                    <button type="submit" onclick="return confirm('Buat password baru untuk akun ini? Password lamanya langsung tidak berlaku.')" class="text-xs font-semibold text-blue-600 hover:underline">Reset Password</button>
                                                 </form>
                                                 <form action="/users/{{ $user->id }}/status" method="POST">
                                                     @csrf

@@ -20,6 +20,9 @@ class AuthController extends Controller
         'password.required'  => 'Kata sandi wajib diisi.',
         'password.min'       => 'Kata sandi minimal :min karakter.',
         'password.confirmed' => 'Konfirmasi kata sandi tidak sama.',
+        'password.different' => 'Kata sandi baru harus berbeda dari yang lama.',
+        'current_password.required'         => 'Kata sandi saat ini wajib diisi.',
+        'current_password.current_password' => 'Kata sandi saat ini tidak benar.',
     ];
 
     public function showLogin()
@@ -82,6 +85,25 @@ class AuthController extends Controller
         $request->session()->regenerateToken();
 
         return redirect('/login');
+    }
+
+    public function showChangePassword()
+    {
+        return view('auth.change-password');
+    }
+
+    public function changePassword(Request $request)
+    {
+        $data = $request->validate([
+            'current_password' => 'required|current_password',
+            'password'         => 'required|string|min:6|confirmed|different:current_password',
+        ], self::VALIDATION_MESSAGES);
+
+        /** @var User $user */
+        $user = Auth::user();
+        $user->changePassword($data['password']);
+
+        return back()->with('success', 'Kata sandi berhasil diganti. Perangkat lain yang memakai akun ini otomatis keluar.');
     }
 
     public function regenerateApiKey()

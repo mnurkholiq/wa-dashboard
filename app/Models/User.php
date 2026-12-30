@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 class User extends Authenticatable
@@ -46,6 +47,15 @@ class User extends Authenticatable
     public function isActive(): bool
     {
         return $this->status === self::STATUS_ACTIVE;
+    }
+
+    // Token "Ingat saya" ikut diganti agar login lama tidak bisa dipakai lagi
+    public function changePassword(string $password): void
+    {
+        $this->forceFill([
+            'password'       => Hash::make($password),
+            'remember_token' => Str::random(60),
+        ])->save();
     }
 
     public function inactiveMessage(): string

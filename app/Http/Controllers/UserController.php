@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Validation\Rule;
 
 class UserController extends Controller
@@ -46,6 +47,36 @@ class UserController extends Controller
 
         $result = $data['role'] === User::ROLE_ADMIN ? 'sekarang menjadi admin' : 'bukan admin lagi';
         return back()->with('success', "{$user->name} {$result}.");
+    }
+
+    // Kata sandi baru hanya ditampilkan sekali; yang tersimpan di database tetap hash
+    public function resetPassword($id)
+    {
+        $user = $this->findOtherUser($id);
+        if (!$user->isActive()) {
+            return back()->with('error', 'Aktifkan akun ini dulu sebelum mereset kata sandinya.');
+        }
+
+        $password = $this->generatePassword();
+        $user->changePassword($password);
+
+        return back()->with('newPassword', [
+            'name'     => $user->name,
+            'email'    => $user->email,
+            'password' => Crypt::encryptString($password),
+        ]);
+    }
+
+    // Tanpa karakter yang mirip (0/O, 1/l/I) agar mudah diketik ulang
+    private function generatePassword(int $length = 10): string
+    {
+        $characters = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789';
+        $password = '';
+        for ($i = 0; $i < $length; $i++) {
+            $password .= $characters[random_int(0, strlen($characters) - 1)];
+        }
+
+        return $password;
     }
 
     // Hanya pendaftar yang belum disetujui yang boleh dihapus, jadi data pengguna lain tidak ikut hilang

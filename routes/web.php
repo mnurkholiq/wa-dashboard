@@ -22,8 +22,11 @@ Route::middleware('guest')->group(function () {
 });
 
 // Rute Terproteksi (Wajib Login)
-Route::middleware(['auth', 'account.active'])->group(function () {
+// auth.session mengeluarkan sesi lama setelah kata sandi diganti atau direset
+Route::middleware(['auth', 'auth.session', 'account.active'])->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+    Route::get('/password', [AuthController::class, 'showChangePassword']);
+    Route::put('/password', [AuthController::class, 'changePassword']);
     Route::post('/api-key/regenerate', [AuthController::class, 'regenerateApiKey']);
 
     Route::get('/devices', [DeviceController::class, 'index']);
@@ -72,6 +75,7 @@ Route::middleware(['auth', 'account.active'])->group(function () {
         Route::get('/users', [UserController::class, 'index']);
         Route::post('/users/{id}/status', [UserController::class, 'updateStatus']);
         Route::post('/users/{id}/role', [UserController::class, 'updateRole']);
+        Route::post('/users/{id}/reset-password', [UserController::class, 'resetPassword']);
         Route::delete('/users/{id}', [UserController::class, 'reject']);
     });
 });

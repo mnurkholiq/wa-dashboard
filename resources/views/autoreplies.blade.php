@@ -22,7 +22,10 @@
                 @include('partials.admin-nav')
             </div>
             <div class="flex items-center gap-3">
-                <span class="text-xs font-medium text-gray-600">{{ Auth::user()->name }}</span>
+                <div class="md:text-right">
+                    <p class="text-xs font-medium text-gray-600">{{ Auth::user()->name }}</p>
+                    <a href="/password" class="text-[11px] font-semibold text-green-700 hover:underline whitespace-nowrap">Ganti Password</a>
+                </div>
                 <form action="/logout" method="POST">
                     @csrf
                     <button type="submit" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700">Keluar</button>

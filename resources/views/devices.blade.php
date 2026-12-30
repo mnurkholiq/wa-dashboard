@@ -26,6 +26,7 @@
                 <div class="text-right">
                     <p class="text-xs font-bold text-gray-800">{{ Auth::user()->name }}</p>
                     <p class="text-[11px] text-gray-400">{{ Auth::user()->email }}</p>
+                    <a href="/password" class="text-[11px] font-semibold text-green-700 hover:underline whitespace-nowrap">Ganti Password</a>
                 </div>
                 <form action="/logout" method="POST">
                     @csrf
