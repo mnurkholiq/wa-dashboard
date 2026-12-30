@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Daftar Akun - WhatsApp Gateway</title>
+    <title>Daftar Akun - WA Broadcast Management</title>
     @include('partials.favicon')
     <script src="https://cdn.tailwindcss.com"></script>
 </head>
@@ -11,7 +11,8 @@
 
     <div class="w-full max-w-md bg-white rounded-xl shadow-sm border border-gray-100 p-6 md:p-8">
         <div class="mb-6 text-center">
-            <h1 class="text-2xl font-bold text-gray-800">Buat Akun Baru</h1>
+            @include('partials.auth-brand')
+            <h2 class="mt-5 text-lg font-bold text-gray-800">Buat Akun Baru</h2>
             <p class="text-sm text-gray-500 mt-1">Setiap akun mendapatkan API Key & sesi WA terpisah</p>
         </div>
 
@@ -40,15 +41,11 @@
             </div>
 
             <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1">Kata Sandi</label>
-                <input type="password" name="password" required placeholder="Minimal 6 karakter"
-                    class="w-full rounded-lg border border-gray-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-green-500">
+                @include('partials.password-input', ['name' => 'password', 'label' => 'Kata Sandi', 'placeholder' => 'Minimal 6 karakter', 'autocomplete' => 'new-password'])
             </div>
 
             <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1">Konfirmasi Kata Sandi</label>
-                <input type="password" name="password_confirmation" required placeholder="Ulangi kata sandi"
-                    class="w-full rounded-lg border border-gray-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-green-500">
+                @include('partials.password-input', ['name' => 'password_confirmation', 'label' => 'Konfirmasi Kata Sandi', 'placeholder' => 'Ulangi kata sandi', 'autocomplete' => 'new-password'])
             </div>
 
             <button type="submit" class="w-full bg-green-600 hover:bg-green-700 text-white font-semibold py-2.5 px-4 rounded-lg transition text-sm shadow-sm">
@@ -62,5 +59,6 @@
         </p>
     </div>
 
+    @include('partials.password-toggle')
 </body>
 </html>
