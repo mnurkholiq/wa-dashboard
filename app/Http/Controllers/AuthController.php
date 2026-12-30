@@ -10,6 +10,18 @@ use Illuminate\Support\Str;
 
 class AuthController extends Controller
 {
+    private const VALIDATION_MESSAGES = [
+        'name.required'      => 'Nama wajib diisi.',
+        'name.max'           => 'Nama maksimal :max karakter.',
+        'email.required'     => 'Email wajib diisi.',
+        'email.email'        => 'Format email tidak benar.',
+        'email.max'          => 'Email maksimal :max karakter.',
+        'email.unique'       => 'Email ini sudah terdaftar. Silakan masuk atau pakai email lain.',
+        'password.required'  => 'Kata sandi wajib diisi.',
+        'password.min'       => 'Kata sandi minimal :min karakter.',
+        'password.confirmed' => 'Konfirmasi kata sandi tidak sama.',
+    ];
+
     public function showLogin()
     {
         return view('auth.login');
@@ -20,7 +32,7 @@ class AuthController extends Controller
         $credentials = $request->validate([
             'email'    => 'required|email',
             'password' => 'required|string',
-        ]);
+        ], self::VALIDATION_MESSAGES);
 
         if (Auth::attempt($credentials, $request->boolean('remember'))) {
             /** @var User $user */
@@ -50,7 +62,7 @@ class AuthController extends Controller
             'name'     => 'required|string|max:100',
             'email'    => 'required|email|max:100|unique:users,email',
             'password' => 'required|string|min:6|confirmed',
-        ]);
+        ], self::VALIDATION_MESSAGES);
 
         // Status awal 'pending' berasal dari nilai default kolom users.status
         User::create([

@@ -49,7 +49,7 @@
             </div>
 
             <button type="submit" class="w-full bg-green-600 hover:bg-green-700 text-white font-semibold py-2.5 px-4 rounded-lg transition text-sm shadow-sm">
-                Daftar & Masuk
+                Daftar
             </button>
         </form>
 
